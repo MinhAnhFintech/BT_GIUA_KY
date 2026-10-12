@@ -8,12 +8,14 @@ from app.api import api_router
 from app.core.config import settings
 from app.core.logging import setup_logging
 from app.core.scheduler import shutdown_scheduler, start_scheduler
+from app.services.technical_service import warm_up as warm_up_indicators
 
 setup_logging()
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    warm_up_indicators()  # biên dịch JIT numba (~3s) trước khi nhận request đầu tiên
     if settings.SCHEDULER_ENABLED:
         start_scheduler()
     yield
@@ -22,7 +24,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(
     title=settings.APP_NAME,
-    version="0.2.0",
+    version="0.3.0",
     description="Hệ thống phân tích cơ hội đầu tư cổ phiếu và xuất báo cáo PDF tự động.",
     lifespan=lifespan,
 )

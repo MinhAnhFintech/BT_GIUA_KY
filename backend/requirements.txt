@@ -16,5 +16,8 @@ pandas>=2.2,<3.0
 apscheduler>=3.10,<4.0
 tzdata  # IANA time zone database for zoneinfo on Windows
 
+# Phase 3: analysis engine (only release compatible with numpy 2 / pandas 2.3; pinned because beta)
+pandas-ta==0.4.71b0
+
 # Testing
 pytest>=8.0

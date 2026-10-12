@@ -86,3 +86,34 @@ Chạy uvicorn **1 worker** (nhiều worker = nhiều scheduler chạy trùng jo
 - Ngân hàng (`company_type = NH`): doanh thu = tổng thu nhập hoạt động; không tính biên gộp và hệ số thanh toán.
 
 Kiểm thử: `.\venv\Scripts\python -m pytest tests`
+
+## API phân tích
+
+| Endpoint | Mô tả |
+|---|---|
+| `GET /api/v1/stocks/search?q=` | Tìm theo mã hoặc tên, không phân biệt dấu, khớp từng từ ("ngan hang ngoai thuong" → VCB) |
+| `GET /api/v1/stocks/{ticker}/history?limit=250&indicators=true` | Nến OHLCV kèm MA20/50/200, RSI14, MACD để vẽ biểu đồ |
+| `GET /api/v1/stocks/{ticker}/dashboard` | Phân tích kỹ thuật + cơ bản + khuyến nghị **MUA / NẮM GIỮ / BÁN** |
+| `GET /api/v1/stocks/{ticker}/financials?period=year\|quarter` | Chuỗi chỉ số tài chính theo kỳ |
+
+Thời gian phản hồi `/dashboard` (30 mã VN30): trung vị 27 ms, p95 37 ms. Trên Windows nên gọi `127.0.0.1` thay vì `localhost`: "localhost" thử IPv6 trước và mất thêm ~2 giây cho mỗi kết nối mới.
+
+### Mô hình chấm điểm
+
+**Kỹ thuật (0–100)**, chỉ báo tính bằng `pandas-ta` (đã đối chiếu khớp công thức Wilder/EMA chuẩn):
+- Xu hướng (40đ): UPTREND khi giá > MA50 > MA200, DOWNTREND khi ngược lại. Mã có dưới 200 phiên thì dùng MA20/MA50.
+- MACD (30đ): histogram dương (20đ) và đang mở rộng (10đ).
+- RSI14 (20đ): 50–70 được 20đ, 30–50 hoặc dưới 30 (quá bán) được 10đ, trên 70 (quá mua) được 0đ.
+- Giá trên MA20 (10đ).
+
+**Cơ bản (0–100)** = Piotroski 35% + ROE 25% + tăng trưởng LNST 20% + định giá 20%. Thành phần nào thiếu dữ liệu thì phân bổ lại trọng số cho các thành phần còn lại.
+- **Piotroski F-Score**: 9 tiêu chí theo năm tài chính gần nhất.
+  - Tiêu chí "không pha loãng" dùng *tiền thu từ phát hành cổ phiếu > 1% VCSH*, vì ở VN cổ phiếu thưởng rất phổ biến và không phải pha loãng.
+  - Ngân hàng, chứng khoán, bảo hiểm dùng **F-Score điều chỉnh 5 tiêu chí**: ROA > 0, ROA tăng, biên ròng tăng, Nợ/VCSH không tăng, không pha loãng.
+- **Định giá theo lịch sử của chính cổ phiếu**:
+  - Dựng chuỗi P/E và P/B **theo ngày** = giá × số CP hiện tại / (LNST 4 quý | VCSH) *đã công bố tại ngày đó*. BCTC quý được coi là công bố sau 30 ngày, BCTC năm sau 90 ngày, nên không dùng số liệu chưa công bố.
+  - Ngân hàng dùng P/B, doanh nghiệp khác dùng P/E.
+  - Điểm được tính theo bách phân vị của bội số hiện tại trong lịch sử.
+  - Vùng giá tham chiếu = giá khi bội số quay về P25 (kịch bản thận trọng) hoặc trung vị lịch sử.
+
+**Khuyến nghị** = 60% cơ bản + 40% kỹ thuật: từ 65 điểm là MUA, từ 40 điểm trở xuống là BÁN, còn lại NẮM GIỮ. Độ tin cậy CAO khi cơ bản và kỹ thuật cùng chiều. Dashboard kèm cờ rủi ro (thanh khoản < 1 tỷ/phiên, biến động > 50%/năm, đang lỗ, Nợ/VCSH > 2,5…) và cảnh báo chất lượng dữ liệu.

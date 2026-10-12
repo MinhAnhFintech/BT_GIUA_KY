@@ -2,7 +2,7 @@ from collections.abc import Iterable, Sequence
 from datetime import date, timedelta
 from typing import Any
 
-from sqlalchemy import func, select, update
+from sqlalchemy import case, func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.models import FinancialRatio, Stock, StockPrice
@@ -18,6 +18,43 @@ class StockRepository(BaseRepository[Stock]):
 
     def get_by_ticker(self, ticker: str) -> Stock | None:
         return self.db.scalars(select(Stock).where(Stock.ticker == ticker.upper())).first()
+
+    def search_by_ticker(self, keyword: str, limit: int = 10) -> list[tuple[Stock, bool]]:
+        """Tìm theo mã (khớp đầu) hoặc tên công ty (không phân biệt dấu tiếng Việt).
+
+        Trả về (Stock, đã có dữ liệu giá hay chưa). Thứ tự: khớp mã tuyệt đối > mã bắt đầu bằng
+        từ khoá > khớp tên; trong cùng nhóm ưu tiên VN30 rồi mã đã có dữ liệu.
+        """
+        def escape(text: str) -> str:
+            return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+        kw = " ".join(keyword.split())
+        words = [escape(w) for w in kw.lower().split(" ")]
+
+        def name_match(column, word: str):
+            name = func.unaccent(func.lower(func.coalesce(column, "")))
+            return name.like(func.unaccent(f"%{word}%"), escape="\\")
+
+        # Mỗi từ phải xuất hiện trong mã hoặc tên (không cần liền nhau): "ngan hang ngoai thuong" -> VCB
+        word_filters = [
+            Stock.ticker.like(f"{w.upper()}%", escape="\\")
+            | name_match(Stock.company_name, w)
+            | name_match(Stock.short_name, w)
+            for w in words
+        ]
+        has_prices = select(StockPrice.id).where(StockPrice.stock_id == Stock.id).exists()
+        rank = case(
+            (Stock.ticker == kw.upper(), 0),
+            (Stock.ticker.like(f"{escape(kw).upper()}%", escape="\\"), 1),
+            else_=2,
+        )
+        stmt = (
+            select(Stock, has_prices.label("has_data"))
+            .where(Stock.is_active.is_(True), *word_filters)
+            .order_by(rank, Stock.is_vn30.desc(), has_prices.desc(), Stock.ticker)
+            .limit(limit)
+        )
+        return [(stock, bool(has_data)) for stock, has_data in self.db.execute(stmt)]
 
     def upsert_stocks(self, rows: Sequence[dict[str, Any]]) -> int:
         """Thêm mới / cập nhật danh mục mã theo ticker."""
