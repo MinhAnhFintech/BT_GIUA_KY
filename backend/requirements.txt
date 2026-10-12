@@ -1,3 +1,6 @@
+# vnstock & vnai are no longer published on PyPI, only on the Vnstock package index
+--extra-index-url https://vnstocks.com/api/simple
+
 fastapi>=0.115,<1.0
 uvicorn[standard]>=0.30
 sqlalchemy>=2.0,<2.1
@@ -5,3 +8,13 @@ psycopg2-binary>=2.9
 pydantic>=2.7,<3.0
 pydantic-settings>=2.3
 alembic>=1.13
+
+# Phase 2: data pipeline
+vnstock>=4.0.9
+vnai>=2.6.2
+pandas>=2.2,<3.0
+apscheduler>=3.10,<4.0
+tzdata  # IANA time zone database for zoneinfo on Windows
+
+# Testing
+pytest>=8.0

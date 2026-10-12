@@ -23,6 +23,8 @@ class Stock(TimestampMixin, Base):
     short_name: Mapped[str | None] = mapped_column(String(255))
     exchange: Mapped[str | None] = mapped_column(String(10), index=True)
     industry: Mapped[str | None] = mapped_column(String(255), index=True)
+    # Loại hình doanh nghiệp theo VCI: CT (thường), NH (ngân hàng), CK (chứng khoán), BH (bảo hiểm)
+    company_type: Mapped[str | None] = mapped_column(String(10))
     listed_shares: Mapped[int | None] = mapped_column(BigInteger)
     is_vn30: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")

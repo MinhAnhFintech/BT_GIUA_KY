@@ -13,8 +13,9 @@ if TYPE_CHECKING:
 class FinancialRatio(TimestampMixin, Base):
     """Chỉ số tài chính + số liệu BCTC gốc theo kỳ.
 
-    quarter = 0 nghĩa là số liệu cả năm; 1..4 là theo quý.
+    quarter = 0 nghĩa là số liệu cả năm; 1..4 là theo quý (chỉ số tính theo 4 quý gần nhất - TTM).
     Các cột số liệu gốc (net_income, operating_cash_flow, ...) phục vụ tính Piotroski F-Score.
+    Đơn vị: xem docstring app/services/transformers.py (tỷ đồng, đồng/cp, %, lần).
     """
 
     __tablename__ = "financial_ratios"

@@ -15,5 +15,7 @@ frontend/.next/
 .env.local
 *.env
 
-# Generated reports
+# Generated reports & logs
 backend/static/reports/
+backend/logs/
+.pytest_cache/

@@ -10,12 +10,30 @@ class Settings(BaseSettings):
 
     APP_NAME: str = "Stock Analysis API"
     API_V1_PREFIX: str = "/api/v1"
+    LOG_LEVEL: str = "INFO"
+    LOG_DIR: str = "logs"
 
     DATABASE_URL: str = "postgresql+psycopg2://postgres:postgres@localhost:5432/stock_analysis_db"
     DB_ECHO: bool = False
 
     # Danh sách origin được phép gọi API (frontend Next.js)
     CORS_ORIGINS: list[str] = ["http://localhost:3000"]
+
+    # --- vnstock ---
+    VNSTOCK_API_KEY: str | None = None
+    # Gói Community giới hạn 60 lượt/phút -> giãn tối thiểu 1.1s giữa 2 lần gọi (~54 lượt/phút)
+    VNSTOCK_MIN_INTERVAL: float = 1.1
+    VNSTOCK_MAX_ATTEMPTS: int = 3
+
+    # --- ETL ---
+    # Lấy giá từ ngày 1/1 của (năm hiện tại - N) để đủ giá định giá cho 8 quý BCTC gần nhất
+    PRICE_HISTORY_YEARS: int = 2
+    # Số ngày chồng lấn khi sync giá tăng dần, dùng để phát hiện giá bị điều chỉnh (chia tách, cổ tức)
+    PRICE_OVERLAP_DAYS: int = 10
+
+    # --- Scheduler ---
+    SCHEDULER_ENABLED: bool = True
+    TIMEZONE: str = "Asia/Ho_Chi_Minh"
 
 
 @lru_cache
