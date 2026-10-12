@@ -37,7 +37,8 @@ def test_empty_cache_is_explicit(monkeypatch):
     )
     assert result["main_ranking"] == []
     assert result["stocks"][0]["total_score"] is None
-    assert result["stocks"][0]["prices"] == []
+    assert result["stocks"][0]["last_price"] is None
+    assert result["stocks"][0]["provenance"]["price_ids"] == []
 
 
 def test_cached_vintages_do_not_leak_into_past(tmp_path, monkeypatch):
@@ -306,7 +307,7 @@ def test_valid_news_count_excludes_low_confidence_and_duplicates():
 
 
 def test_refresh_rechecks_last_session_and_caches_financials(tmp_path, monkeypatch):
-    from datetime import UTC, datetime
+    from datetime import UTC, datetime, timedelta
     from types import SimpleNamespace
 
     from backend.app.data import store
@@ -348,6 +349,7 @@ def test_refresh_rechecks_last_session_and_caches_financials(tmp_path, monkeypat
     updater.news_provider = SimpleNamespace(news=lambda *a: ProviderBatch([], prices.provenance))
     updater.fundamentals_provider = SimpleNamespace(
         source="VCI",
+        probe=lambda symbol: ("2026-Q2", "b" * 64),
         income_statement=financial,
         balance_sheet=financial,
         cash_flow=financial,
@@ -355,10 +357,61 @@ def test_refresh_rechecks_last_session_and_caches_financials(tmp_path, monkeypat
     )
     updater.refresh_all(["FPT"], as_of)
     assert calls[0] == as_of
+    history_start = as_of - timedelta(days=updater.settings.sources["price_history_days"])
+    assert calls.count(history_start) == 1  # one-time backfill of older history
     assert calls.count("quarter") == 4
     second = updater.refresh_all(["FPT"], as_of)
+    assert calls.count(history_start) == 1  # source had nothing older: not re-requested
     assert calls.count("quarter") == 4
     assert second["symbols"][0]["details"]["fundamentals_quarter_income"]["cached"] is True
+
+
+def test_backfill_before_listing_is_not_a_price_failure(tmp_path, monkeypatch):
+    """Regression: TCX (listed 2025-10-21) failed prices on 'Không tìm thấy dữ liệu'."""
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+
+    from backend.app.data import store
+    from backend.app.data.contracts import Provenance, ProviderBatch
+    from backend.app.data.updater import DataUpdater
+    from backend.app.db.session import initialize_database
+
+    monkeypatch.setattr(store, "engine", initialize_database(tmp_path / "listing.sqlite3"))
+    now = datetime.now(UTC)
+    as_of = now.date()
+    bar = {"time": as_of.isoformat(), "open": 29, "high": 30, "low": 28, "close": 29, "volume": 1}
+    prices = ProviderBatch([bar], Provenance("vnstock/VCI", "SYNTHETIC", now, as_of, "e" * 64))
+    store.save_prices("TCX", prices)
+    calls = []
+
+    def price_fetch(symbol, start, end):
+        calls.append(start)
+        if start < as_of:  # the backfill range lies before the listing date
+            raise ValueError("Không tìm thấy dữ liệu. Vui lòng kiểm tra lại mã chứng khoán.")
+        return prices
+
+    updater = DataUpdater()
+    updater.price_provider = SimpleNamespace(source="VCI", prices=price_fetch)
+    updater.news_provider = SimpleNamespace(news=lambda *a: ProviderBatch([], prices.provenance))
+    no_financials = SimpleNamespace(
+        source="VCI",
+        **dict.fromkeys(
+            ("income_statement", "balance_sheet", "cash_flow", "ratio"),
+            lambda *a: pd.DataFrame(),
+        ),
+    )
+    updater.fundamentals_provider = no_financials
+    first = updater.refresh_all(["TCX"], as_of)["symbols"][0]
+    assert first["stages"]["prices"] == "OK"
+    updater.refresh_all(["TCX"], as_of)
+    assert len(calls) == 3  # backfill tried once, never repeated
+
+    def broken(symbol, start, end):
+        raise ValueError("unexpected payload")
+
+    updater.price_provider = SimpleNamespace(source="VCI", prices=broken)
+    other = updater.refresh_all(["TCX"], as_of)["symbols"][0]
+    assert other["stages"]["prices"] == "FETCH_FAILED_ValueError"  # real errors still surface
 
 
 def test_vci_selects_latest_correct_periods_without_filling_nulls():
@@ -427,3 +480,96 @@ def test_analysis_forwards_configured_source_to_every_cached_input(monkeypatch):
     )
     assert sources == [settings.sources["provider_source"]] * 3
     assert result["stocks"][0]["provenance"]["source"] == "vnstock/VCI"
+
+
+def test_financials_are_downloaded_only_for_a_new_period_or_changed_hash(tmp_path, monkeypatch):
+    from datetime import UTC, datetime, timedelta
+    from types import SimpleNamespace
+
+    from backend.app.data import store
+    from backend.app.data.contracts import Provenance, ProviderBatch
+    from backend.app.data.updater import DataUpdater
+    from backend.app.db.session import initialize_database
+
+    monkeypatch.setattr(store, "engine", initialize_database(tmp_path / "probe.sqlite3"))
+    now = datetime.now(UTC)
+    day = now.date()
+    bar = {"time": day.isoformat(), "open": 1, "high": 1, "low": 1, "close": 1, "volume": 1}
+    prices = ProviderBatch([bar], Provenance("vnstock/VCI", "SYNTHETIC", now, day, "f" * 64))
+    store.save_prices("TAA", prices)  # no backfill noise
+    state = {"probe": ("2026-Q2", "1" * 64)}
+    calls = []
+
+    def financial(symbol, period):
+        calls.append(period)
+        return pd.DataFrame([{"item": "Doanh thu thuần", "2026-Q2": 100, "2025": 400}])
+
+    updater = DataUpdater()
+    updater.price_provider = SimpleNamespace(source="VCI", prices=lambda *a: prices)
+    updater.news_provider = SimpleNamespace(news=lambda *a: ProviderBatch([], prices.provenance))
+    updater.fundamentals_provider = SimpleNamespace(
+        source="VCI",
+        probe=lambda symbol: state["probe"],
+        **dict.fromkeys(("income_statement", "balance_sheet", "cash_flow", "ratio"), financial),
+    )
+
+    def refresh(offset):  # a later as_of each time: the same-day 24h cache never applies
+        result = updater.refresh_all(["TAA"], day + timedelta(days=offset))["symbols"][0]
+        return result["details"]["financial_probe"]
+
+    assert refresh(1)["reason"] == "Chưa có lần kiểm tra trước" and len(calls) == 8
+    unchanged = refresh(2)
+    assert unchanged["status"] == "UNCHANGED" and len(calls) == 8  # one probe, no statement
+    state["probe"] = ("2026-Q3", "2" * 64)
+    assert refresh(3)["reason"] == "Có kỳ mới 2026-Q3" and len(calls) == 16
+    state["probe"] = ("2026-Q3", "3" * 64)  # same quarter, revised numbers
+    assert refresh(4)["reason"].startswith("BCTC quý thay đổi") and len(calls) == 24
+    assert refresh(5)["status"] == "UNCHANGED" and len(calls) == 24
+
+    def broken(symbol):
+        raise TimeoutError("SOURCE_FETCH_TIMEOUT")
+
+    updater.fundamentals_provider.probe = broken  # a failed probe falls back to a full fetch
+    assert refresh(6)["status"] == "PROBE_FAILED_TimeoutError" and len(calls) == 32
+
+
+def test_failed_probe_keeps_the_same_day_cache_instead_of_forcing_downloads(tmp_path, monkeypatch):
+    """Regression 12/10: during a VCI outage every statement was forced and timed out."""
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+
+    from backend.app.data import store
+    from backend.app.data.contracts import Provenance, ProviderBatch
+    from backend.app.data.updater import DataUpdater
+    from backend.app.db.session import initialize_database
+
+    monkeypatch.setattr(store, "engine", initialize_database(tmp_path / "outage.sqlite3"))
+    now = datetime.now(UTC)
+    day = now.date()
+    bar = {"time": day.isoformat(), "open": 1, "high": 1, "low": 1, "close": 1, "volume": 1}
+    prices = ProviderBatch([bar], Provenance("vnstock/VCI", "SYNTHETIC", now, day, "f" * 64))
+    store.save_prices("TAA", prices)
+    calls = []
+
+    def financial(symbol, period):
+        calls.append(period)
+        return pd.DataFrame([{"item": "Doanh thu thuần", "2026-Q2": 100, "2025": 400}])
+
+    def down(symbol):
+        raise ConnectionError("SYNTHETIC outage")
+
+    updater = DataUpdater()
+    updater.price_provider = SimpleNamespace(source="VCI", prices=lambda *a: prices)
+    updater.news_provider = SimpleNamespace(news=lambda *a: ProviderBatch([], prices.provenance))
+    updater.fundamentals_provider = SimpleNamespace(
+        source="VCI",
+        probe=lambda symbol: ("2026-Q2", "1" * 64),
+        **dict.fromkeys(("income_statement", "balance_sheet", "cash_flow", "ratio"), financial),
+    )
+    updater.refresh_all(["TAA"], day)
+    assert len(calls) == 8
+    updater.fundamentals_provider.probe = down
+    again = updater.refresh_all(["TAA"], day)["symbols"][0]
+    assert again["details"]["financial_probe"]["status"] == "PROBE_FAILED_ConnectionError"
+    assert len(calls) == 8  # same-day cache used, no forced re-download
+    assert again["details"]["fundamentals_quarter_income"]["status"] == "CACHED"

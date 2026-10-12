@@ -1,245 +1,412 @@
-version: sector-metrics-1.0.0
-normalization: clipped_linear
-sectors:
-  technology:
-    revenue_yoy:
-      weight: 0.25
-      lower: -0.1
-      upper: 0.3
-      direction: higher
-      unit: ratio
-    profit_yoy:
-      weight: 0.25
-      lower: -0.1
-      upper: 0.3
-      direction: higher
-      unit: ratio
-    roe:
-      weight: 0.2
-      lower: 0.05
-      upper: 0.25
-      direction: higher
-      unit: ratio
-    net_margin:
-      weight: 0.15
-      lower: 0.02
-      upper: 0.2
-      direction: higher
-      unit: ratio
-    pe_relative_median:
-      weight: 0.15
-      lower: 0.7
-      upper: 1.5
-      direction: lower
-      unit: multiple
-  retail:
-    revenue_yoy:
-      weight: 0.25
-      lower: -0.1
-      upper: 0.3
-      direction: higher
-      unit: ratio
-    profit_yoy:
-      weight: 0.2
-      lower: -0.1
-      upper: 0.3
-      direction: higher
-      unit: ratio
-    net_margin:
-      weight: 0.2
-      lower: 0
-      upper: 0.08
-      direction: higher
-      unit: ratio
-    inventory_turnover:
-      weight: 0.15
-      lower: 2
-      upper: 8
-      direction: higher
-      unit: multiple
-    cfo_profit:
-      weight: 0.2
-      lower: 0
-      upper: 1.5
-      direction: higher
-      unit: multiple
-  steel:
-    gross_margin:
-      weight: 0.3
-      lower: 0
-      upper: 0.25
-      direction: higher
-      unit: ratio
-    profit_yoy:
-      weight: 0.2
-      lower: -0.3
-      upper: 0.3
-      direction: higher
-      unit: ratio
-    debt_ebitda:
-      weight: 0.2
-      lower: 1
-      upper: 5
-      direction: lower
-      unit: multiple
-    inventory_turnover:
-      weight: 0.15
-      lower: 2
-      upper: 6
-      direction: higher
-      unit: multiple
-    cfo_capex:
-      weight: 0.15
-      lower: 0
-      upper: 2
-      direction: higher
-      unit: multiple
+version: sector-metrics-2.4.1
+# Static FA indicator sets per sector group (spec module B). Weights never change per
+# symbol: a stock missing an indicator of its set is PARTIAL_ANALYSIS and gets no FA score.
+#
+# Scoring of one indicator (method below, fixed for everyone):
+#   * group with >= percentile_min_peers valid values (only banking, 13 stocks):
+#       percentile rank inside the group, direction-aware (0 = worst, 100 = best).
+#   * smaller groups (or an indicator with < 5 valid peers):
+#       0.5 x absolute score (clipped linear between lower/upper = winsorized) +
+#       0.5 x own-history percentile (current value vs the company's previous 12-20
+#       quarters). Fewer than 12 history values -> indicator unavailable (not
+#       absolute-only). Flagged LOW_CONFIDENCE.
+#   * own_history: false marks an indicator that already compares with the company's own
+#     history (P/E vs 3-5y median): absolute score only, no second history blend.
+#
+# Units: ratio = fraction (0.18 = 18%), multiple = x, days = days.
+# source: vci = VCI precomputed TTM ratio (statistics-financial); computed = this system,
+# formula given. Valuation multiples are computed from the close on/before as_of, never
+# taken from VCI, because VCI values the latest quarter at the fetch-day price (checked
+# 2026-10-10: market cap = 2026-10-09 close x shares on 30/30 stocks) -> look-ahead.
+#
+# Thresholds (lower/upper) are analyst conventions, not statistics; each has a basis note
+# and is part of config_hash. plausible: values outside are treated as source errors and
+# excluded with OUT_OF_PLAUSIBLE_RANGE (never clipped into a score).
+method:
+  percentile_min_peers: 5
+  own_history_min_quarters: 12
+  own_history_max_quarters: 20
+  small_group_blend: {absolute: 0.5, own_history: 0.5}
+  price_unit_multiplier: 1000  # stored close is thousand VND (A1 check, 30/30 stocks)
+# Volatile margins (stage 2/3 review A). One measurable criterion for every stock; not a
+# claim that the company is cyclical: a high dispersion can also come from project-based
+# revenue recognition (real estate), one-off gains or a change in consolidation scope.
+# At a margin peak, growth, margins and returns look best and EV/EBITDA, P/E and leverage
+# look cheapest exactly when earnings tend to mean-revert.
+#   * signal = the first of `signal` in the stock's indicator set (gross margin, else net
+#     margin); sets without a margin (banking, securities) are not evaluated;
+#   * volatile margin = over the previous own_history_min_quarters..max quarters (never the
+#     current one, so point-in-time), at least min_votes of the three measures reach their
+#     threshold (measure: vote; 2.4.0) -> VOLATILE_MARGIN. measure may also name one
+#     measure alone (cv = the 2.3.0 default) for the stage-7 comparison.
+#     Measures (all three reported in the breakdown):
+#       cv     = population std / |mean|; mean <= 0 counts as volatile (cv undefined);
+#       std_pp = population std of the margin (0.04 = 4 percentage points);
+#       mad_pp = 1.4826 x median absolute deviation (robust to a few one-off quarters);
+#   * peak = current signal at/above peak_percentile of that history -> scores of
+#     capped_metrics in the set are capped at cap_score, flag MARGIN_PEAK_CAP; the
+#     breakdown keeps the uncapped score and FA/S before the cap; low scores never raised;
+#   * history too short -> MARGIN_CHECK_UNAVAILABLE, no cap;
+#   * enabled stays true until the stage-7 backtest compares the options (`validation`):
+#     on/off and the decision measure are fixed from that backtest, not before.
+# Thresholds (cv 0.25, std 4 pp, MAD 3 pp) and peak_percentile 80 are design conventions,
+# not estimated statistics (METHODOLOGY.md, sensitivity table).
+volatile_margin:
+  enabled: true
+  validation: Chưa kiểm chứng bằng backtest (giai đoạn 7 sẽ so sánh bật/tắt)
+  reason: >-
+    Biên lợi nhuận dao động mạnh (giá hàng hóa, ghi nhận theo dự án, lãi bất thường, thay đổi
+    phạm vi hợp nhất): ở đỉnh biên, tăng trưởng, biên, ROE trông tốt nhất và EV/EBITDA, P/E, nợ
+    ròng/EBITDA trông rẻ nhất đúng lúc lợi nhuận thường quay về trung bình.
+  signal: [gross_margin, net_margin]
+  measure: vote
+  min_votes: 2
+  thresholds: {cv: 0.25, std_pp: 0.04, mad_pp: 0.03}
+  peak_percentile: 80
+  capped_metrics: [revenue_yoy, profit_yoy, eps_yoy, gross_margin, net_margin, roe, ev_ebitda,
+    net_debt_ebitda, pe, pe_relative_history]
+  cap_score: 50
+# Sector-level cyclical label (flag CYCLICAL_SECTOR, informational, never changes a score).
+# Proposed list awaiting review; the flag is emitted only once approved: true.
+cyclical_sectors:
+  approved: false
+  status: Đề xuất, chờ duyệt (dầu khí, thép, hóa chất, vật liệu)
+  sectors: [oil_gas, steel, chemicals, materials]
+# Sector -> indicator set. real_estate, oil_gas and general have no set in the spec ("Ngành
+# chưa có bộ riêng: dùng bộ chung và gắn cờ độ tin cậy thấp").
+sector_sets:
+  banking: banking
+  securities: securities
+  retail: retail
+  steel: steel
+  technology: tech_consumer
+  consumer_staples: tech_consumer
+  real_estate: general
+  oil_gas: general
+  general: general
+generic_sectors: [real_estate, oil_gas, general]
+
+_inputs:
+  roe: &roe
+    weight: 0.15
+    lower: 0.05
+    upper: 0.25
+    direction: higher
+    unit: ratio
+    plausible: [-1.0, 1.0]
+    source: vci
+    inputs: [ratio:ROE (%)]
+    formula: VCI ROE TTM = LNST 4 quý / vốn chủ bình quân
+    basis: ROE dưới 5% thấp hơn lãi suất tiền gửi; trên 25% thuộc nhóm cao nhất VN30 lịch sử
+  net_margin: &net_margin
+    weight: 0.15
+    lower: 0.02
+    upper: 0.20
+    direction: higher
+    unit: ratio
+    plausible: [-2.0, 1.0]
+    source: computed
+    inputs: [income:Lợi nhuận sau thuế, income:Doanh thu thuần]
+    formula: LNST quý gần nhất / doanh thu thuần cùng quý
+    basis: biên ròng 2% là mức hòa vốn kinh tế phổ biến; 20% là nhóm biên cao
+  revenue_yoy: &revenue_yoy
+    weight: 0.20
+    lower: -0.10
+    upper: 0.30
+    direction: higher
+    unit: ratio
+    plausible: [-1.0, 10.0]
+    source: computed
+    inputs: [income:Doanh thu thuần]
+    formula: (doanh thu quý t / doanh thu cùng quý năm trước) - 1
+    basis: -10% là suy giảm rõ; +30% là tăng trưởng mạnh với doanh nghiệp vốn hóa lớn
+  profit_yoy: &profit_yoy
+    weight: 0.20
+    lower: -0.20
+    upper: 0.40
+    direction: higher
+    unit: ratio
+    plausible: [-20.0, 50.0]
+    source: computed
+    inputs: [income:Lợi nhuận sau thuế]
+    formula: (LNST quý t - LNST cùng quý năm trước) / |LNST cùng quý năm trước|
+    basis: lợi nhuận biến động mạnh hơn doanh thu nên khoảng rộng hơn (-20% đến +40%)
+  pb: &pb
+    weight: 0.20
+    lower: 0.8
+    upper: 3.0
+    direction: lower
+    unit: multiple
+    plausible: [0.0, 50.0]
+    source: computed
+    inputs: [price_bars.close, ratio:Outstanding Shares (mil), balance:Vốn chủ sở hữu, balance:Lợi ích cổ đông không kiểm soát]
+    formula: giá đóng cửa ngày as_of x số CP / (vốn chủ - lợi ích CĐ không kiểm soát) quý gần nhất
+    basis: P/B dưới 0,8 là chiết khấu sâu so với sổ sách; trên 3 là định giá cao với VN30
+  pe: &pe
+    weight: 0.20
+    lower: 8.0
+    upper: 25.0
+    direction: lower
+    unit: multiple
+    plausible: [0.0, 500.0]
+    source: computed
+    inputs: [price_bars.close, ratio:Outstanding Shares (mil), income:Lợi nhuận của Cổ đông của Công ty mẹ]
+    formula: giá đóng cửa ngày as_of x số CP / LNST cổ đông công ty mẹ 4 quý gần nhất (P/E âm = không khả dụng)
+    basis: P/E 8 tương ứng lợi suất thu nhập 12,5%; 25 là vùng định giá tăng trưởng cao
+
+sets:
   banking:
-    roe:
-      weight: 0.25
-      lower: 0.05
-      upper: 0.25
-      direction: higher
-      unit: ratio
-    nim:
-      weight: 0.2
-      lower: 0.02
-      upper: 0.05
-      direction: higher
-      unit: ratio
-    npl:
-      weight: 0.2
-      lower: 0.005
-      upper: 0.04
-      direction: lower
-      unit: ratio
-    npl_coverage:
-      weight: 0.15
-      lower: 0.5
-      upper: 2
-      direction: higher
-      unit: multiple
-    cir:
-      weight: 0.1
-      lower: 0.25
-      upper: 0.6
-      direction: lower
-      unit: ratio
-    casa:
-      weight: 0.1
-      lower: 0.05
-      upper: 0.4
-      direction: higher
-      unit: ratio
+    reason: Bộ chỉ tiêu ngân hàng theo đề bài (9 chỉ tiêu), đủ cả 9 trên nguồn VCI (13/13 mã).
+    metrics:
+      roe: {<<: *roe, weight: 0.15}
+      roa:
+        weight: 0.10
+        lower: 0.005
+        upper: 0.025
+        direction: higher
+        unit: ratio
+        plausible: [-0.2, 0.2]
+        source: vci
+        inputs: [ratio:ROA (%)]
+        formula: VCI ROA TTM = LNST 4 quý / tổng tài sản bình quân
+        basis: ROA ngân hàng 0,5% là yếu, 2,5% là nhóm dẫn đầu
+      nim:
+        weight: 0.12
+        lower: 0.02
+        upper: 0.05
+        direction: higher
+        unit: ratio
+        plausible: [0.0, 0.2]
+        source: vci
+        inputs: [ratio:Net Interest Margin]
+        formula: VCI NIM TTM = thu nhập lãi thuần 4 quý / tài sản sinh lãi bình quân
+        basis: NIM ngân hàng VN thường 2-5%
+      npl:
+        weight: 0.12
+        lower: 0.01
+        upper: 0.04
+        direction: lower
+        unit: ratio
+        plausible: [0.0, 0.5]
+        source: vci
+        inputs: [ratio:NPL (%)]
+        formula: VCI NPL = nợ nhóm 3-5 / dư nợ cho vay
+        basis: 3% là ngưỡng an toàn NHNN thường nhắc; trên 4% là căng thẳng
+      npl_coverage:
+        weight: 0.10
+        lower: 0.5
+        upper: 2.0
+        direction: higher
+        unit: multiple
+        plausible: [0.0, 20.0]
+        source: vci
+        inputs: [ratio:Loan Loss Reserves/NPLs]
+        formula: "|VCI dự phòng rủi ro cho vay / nợ xấu| (VCI lưu số âm)"
+        basis: bao phủ 100% là đủ dự phòng cho nợ xấu; 200% là đệm dày
+      casa:
+        weight: 0.10
+        lower: 0.05
+        upper: 0.40
+        direction: higher
+        unit: ratio
+        plausible: [0.0, 1.0]
+        source: vci
+        inputs: [ratio:CASA Ratio]
+        formula: VCI CASA = tiền gửi không kỳ hạn / tổng tiền gửi khách hàng
+        basis: CASA 40% thuộc nhóm chi phí vốn thấp nhất ngành
+      cir:
+        weight: 0.08
+        lower: 0.25
+        upper: 0.55
+        direction: lower
+        unit: ratio
+        plausible: [0.0, 2.0]
+        source: computed
+        inputs: [income:Chi phí quản lý doanh nghiệp, income:Tổng thu nhập hoạt động]
+        formula: "|chi phí hoạt động 4 quý| / tổng thu nhập hoạt động 4 quý (BCTC ngân hàng; dòng chi phí mang dấu âm)"
+        basis: CIR 25% là hiệu quả rất cao; trên 55% là kém hiệu quả
+      loan_growth:
+        weight: 0.08
+        lower: 0.0
+        upper: 0.20
+        direction: higher
+        unit: ratio
+        plausible: [-0.5, 2.0]
+        source: computed
+        inputs: ["balance:Cho vay khách hàng [Loans and advances to customers]", balance:Cho vay khách hàng]
+        formula: >-
+          dư nợ cho vay khách hàng (gộp nếu có) quý t / cùng quý năm trước - 1. Không dùng
+          VCI Loans Growth (%) vì đó là tăng trưởng so với quý trước (đã kiểm trên dữ liệu thật;
+          số liệu trong docs/EVIDENCE_VCI.md, không commit)
+        basis: hạn mức tín dụng NHNN giao thường 12-16%/năm; 20% là tăng nhanh
+      pb: {<<: *pb, weight: 0.15, lower: 0.6, upper: 2.5, inputs: [price_bars.close, ratio:Outstanding Shares (mil), balance:VỐN CHỦ SỞ HỮU, balance:Lợi ích của cổ đông thiểu số]}
   securities:
-    brokerage_revenue_yoy:
-      weight: 0.25
-      lower: -0.2
-      upper: 0.3
-      direction: higher
-      unit: ratio
-    roe:
-      weight: 0.25
-      lower: 0.03
-      upper: 0.2
-      direction: higher
-      unit: ratio
-    leverage:
-      weight: 0.2
-      lower: 1
-      upper: 4
-      direction: lower
-      unit: multiple
-    margin_equity:
-      weight: 0.15
-      lower: 0.5
-      upper: 2
-      direction: lower
-      unit: multiple
-    fvtpl_profit_yoy:
-      weight: 0.15
-      lower: -0.3
-      upper: 0.3
-      direction: higher
-      unit: ratio
-  consumer_staples:
-    revenue_yoy:
-      weight: 0.2
-      lower: -0.05
-      upper: 0.15
-      direction: higher
-      unit: ratio
-    profit_yoy:
-      weight: 0.2
-      lower: -0.05
-      upper: 0.2
-      direction: higher
-      unit: ratio
-    roe:
-      weight: 0.25
-      lower: 0.05
-      upper: 0.3
-      direction: higher
-      unit: ratio
-    net_margin:
-      weight: 0.2
-      lower: 0.05
-      upper: 0.25
-      direction: higher
-      unit: ratio
-    pe_relative_median:
-      weight: 0.15
-      lower: 0.7
-      upper: 1.5
-      direction: lower
-      unit: multiple
-  real_estate:
-    revenue_yoy:
-      weight: 0.25
-      lower: -0.1
-      upper: 0.3
-      direction: higher
-      unit: ratio
-    profit_yoy:
-      weight: 0.25
-      lower: -0.1
-      upper: 0.3
-      direction: higher
-      unit: ratio
-    roe:
-      weight: 0.2
-      lower: 0.05
-      upper: 0.25
-      direction: higher
-      unit: ratio
-    debt_ebitda:
-      weight: 0.3
-      lower: 1
-      upper: 5
-      direction: lower
-      unit: multiple
+    reason: >-
+      Bộ chứng khoán theo đề bài trừ CIR: nguồn VCI trả 0.0 (giá trị giữ chỗ) cho CIR của
+      công ty chứng khoán ở 2/2 mã, và chi phí hoạt động theo Thông tư 334 không tách được
+      thành mẫu số so sánh được với ngân hàng, nên hệ thống không tự tính.
+    excluded:
+      cir: Nguồn không cung cấp (0/2 mã), không tự tính được nhất quán
+    metrics:
+      roe: {<<: *roe, weight: 0.25, lower: 0.03, upper: 0.20, basis: ROE CTCK dưới 3% là yếu; 20% thuộc nhóm cao nhất ngành}
+      brokerage_revenue_yoy:
+        weight: 0.20
+        lower: -0.30
+        upper: 0.40
+        direction: higher
+        unit: ratio
+        plausible: [-1.0, 20.0]
+        source: computed
+        inputs: [income:Doanh thu nghiệp vụ môi giới chứng khoán]
+        formula: (doanh thu môi giới quý t / cùng quý năm trước) - 1
+        basis: doanh thu môi giới theo thanh khoản thị trường, dao động mạnh nên khoảng rộng
+      margin_equity:
+        weight: 0.15
+        lower: 0.5
+        upper: 2.0
+        direction: lower
+        unit: multiple
+        plausible: [0.0, 10.0]
+        source: computed
+        inputs: [balance:Các khoản cho vay, balance:Vốn chủ sở hữu]
+        formula: dư nợ cho vay ký quỹ và ứng trước / vốn chủ sở hữu
+        basis: quy định cho vay margin tối đa 2 lần vốn chủ; gần 2 lần là rủi ro cao
+      fvtpl_profit_yoy:
+        weight: 0.15
+        lower: -0.50
+        upper: 0.50
+        direction: higher
+        unit: ratio
+        plausible: [-50.0, 50.0]
+        source: computed
+        inputs: [income:Lãi từ các tài sản tài chính ghi nhận thông qua lãi/lỗ ( FVTPL), income:Lỗ các tài sản tài chính ghi nhận thông qua lãi lỗ (FVTPL)]
+        formula: (lãi FVTPL + lỗ FVTPL) quý t so với cùng quý năm trước
+        basis: lãi đầu tư tự doanh biến động rất mạnh nên khoảng rộng (-50% đến +50%)
+      pb: {<<: *pb, weight: 0.25, lower: 0.8, upper: 2.5}
+  retail:
+    reason: Bộ bán lẻ theo đề bài (6 chỉ tiêu).
+    metrics:
+      revenue_yoy: {<<: *revenue_yoy, weight: 0.20}
+      profit_yoy: {<<: *profit_yoy, weight: 0.20}
+      gross_margin:
+        weight: 0.15
+        lower: 0.10
+        upper: 0.30
+        direction: higher
+        unit: ratio
+        plausible: [-1.0, 1.0]
+        source: computed
+        inputs: [income:Giá vốn hàng bán, income:Doanh thu thuần]
+        formula: 1 - |giá vốn| / doanh thu thuần, quý gần nhất
+        basis: bán lẻ điện máy/thực phẩm biên gộp 10-30%
+      inventory_turnover:
+        weight: 0.15
+        lower: 2.0
+        upper: 8.0
+        direction: higher
+        unit: multiple
+        plausible: [0.0, 100.0]
+        source: computed
+        inputs: [income:Giá vốn hàng bán, balance:Hàng tồn kho]
+        formula: giá vốn 4 quý / tồn kho bình quân (đầu và cuối 12 tháng)
+        basis: quay vòng 2 lần/năm là chậm; 8 lần/năm là nhanh với bán lẻ
+      cash_cycle:
+        weight: 0.10
+        lower: 0.0
+        upper: 90.0
+        direction: lower
+        unit: days
+        plausible: [-365.0, 730.0]
+        source: vci
+        inputs: [ratio:Cash Cycle]
+        formula: VCI chu kỳ tiền mặt = DIO + DSO - DPO (ngày)
+        basis: dưới 0 ngày là nhà cung cấp tài trợ vốn lưu động; 90 ngày là chậm
+      pe: {<<: *pe, weight: 0.20}
+  steel:
+    reason: >-
+      Bộ thép theo đề bài; chỉ tiêu "tồn kho" dùng số ngày tồn kho (VCI DIO) vì giá trị
+      tồn kho tuyệt đối không so sánh được theo thời gian.
+    metrics:
+      gross_margin:
+        weight: 0.25
+        lower: 0.05
+        upper: 0.25
+        direction: higher
+        unit: ratio
+        plausible: [-1.0, 1.0]
+        source: computed
+        inputs: [income:Giá vốn hàng bán, income:Doanh thu thuần]
+        formula: 1 - |giá vốn| / doanh thu thuần, quý gần nhất
+        basis: biên gộp thép 5% là đáy chu kỳ, 25% là đỉnh chu kỳ
+      net_debt_ebitda:
+        weight: 0.25
+        lower: 0.0
+        upper: 4.0
+        direction: lower
+        unit: multiple
+        plausible: [-20.0, 50.0]
+        source: computed
+        inputs: [balance:Vay ngắn hạn, balance:Vay dài hạn, balance:Tiền và tương đương tiền, ratio:EBITDA]
+        formula: (vay ngắn hạn + vay dài hạn - tiền) / EBITDA 4 quý của VCI
+        basis: dưới 0 là tiền ròng; trên 4 lần là đòn bẩy cao theo thông lệ tín dụng
+      inventory_days:
+        weight: 0.15
+        lower: 60.0
+        upper: 180.0
+        direction: lower
+        unit: days
+        plausible: [0.0, 1000.0]
+        source: vci
+        inputs: [ratio:Days Inventory Outstanding]
+        formula: VCI số ngày tồn kho = tồn kho bình quân / giá vốn x 365
+        basis: thép tồn kho 60 ngày là gọn; 180 ngày là tồn kho nặng
+      ev_ebitda:
+        weight: 0.15
+        lower: 4.0
+        upper: 12.0
+        direction: lower
+        unit: multiple
+        plausible: [0.0, 200.0]
+        source: computed
+        inputs: [price_bars.close, ratio:Outstanding Shares (mil), balance:Vay ngắn hạn, balance:Vay dài hạn, balance:Tiền và tương đương tiền, ratio:EBITDA]
+        formula: (giá as_of x số CP + vay - tiền) / EBITDA 4 quý (EBITDA âm = không khả dụng)
+        basis: EV/EBITDA 4 là rẻ với ngành chu kỳ; 12 là đắt
+      pb: {<<: *pb, weight: 0.20, lower: 0.8, upper: 2.5}
+  tech_consumer:
+    reason: Bộ công nghệ/tiêu dùng theo đề bài (4 chỉ tiêu).
+    metrics:
+      eps_yoy:
+        weight: 0.30
+        lower: -0.10
+        upper: 0.30
+        direction: higher
+        unit: ratio
+        plausible: [-20.0, 50.0]
+        source: computed
+        inputs: [income:Lãi cơ bản trên cổ phiếu (VND)]
+        formula: (EPS cơ bản quý t - cùng quý năm trước) / |EPS cùng quý năm trước|
+        basis: EPS tăng 30%/năm là tăng trưởng mạnh; giảm 10% là suy giảm rõ
+      net_margin: {<<: *net_margin, weight: 0.20, lower: 0.03, upper: 0.25}
+      roe: {<<: *roe, weight: 0.25, upper: 0.30}
+      pe_relative_history:
+        weight: 0.25
+        lower: 0.7
+        upper: 1.5
+        direction: lower
+        unit: multiple
+        plausible: [0.0, 20.0]
+        own_history: false
+        source: computed
+        inputs: [price_bars.close, ratio:Outstanding Shares (mil), income:Lợi nhuận của Cổ đông của Công ty mẹ]
+        formula: P/E ngày as_of / trung vị P/E tại các cuối quý trong 12-20 quý trước (cần >= 12 quý P/E dương)
+        basis: thấp hơn 30% so với trung vị lịch sử là rẻ; cao hơn 50% là đắt
   general:
-    revenue_yoy:
-      weight: 0.25
-      lower: -0.1
-      upper: 0.3
-      direction: higher
-      unit: ratio
-    profit_yoy:
-      weight: 0.25
-      lower: -0.1
-      upper: 0.3
-      direction: higher
-      unit: ratio
-    roe:
-      weight: 0.25
-      lower: 0.05
-      upper: 0.25
-      direction: higher
-      unit: ratio
-    net_margin:
-      weight: 0.25
-      lower: 0.02
-      upper: 0.2
-      direction: higher
-      unit: ratio
+    reason: >-
+      Bộ chung cho ngành chưa có bộ riêng trong đề bài (bất động sản, lọc dầu, khí, cao su,
+      hàng không); gắn cờ độ tin cậy thấp.
+    metrics:
+      revenue_yoy: {<<: *revenue_yoy, weight: 0.20}
+      profit_yoy: {<<: *profit_yoy, weight: 0.20}
+      roe: {<<: *roe, weight: 0.25}
+      net_margin: {<<: *net_margin, weight: 0.15}
+      pb: {<<: *pb, weight: 0.20}

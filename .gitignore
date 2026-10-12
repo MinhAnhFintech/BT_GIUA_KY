@@ -1,0 +1,7 @@
+# Secrets: never commit real environment files anywhere in the repo.
+.env
+.env.*
+!.env.example
+
+# Third-party reference repository (has its own .git and .env); read-only reference.
+Tham_khao/

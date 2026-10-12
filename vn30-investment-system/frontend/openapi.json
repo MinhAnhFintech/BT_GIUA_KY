@@ -1,0 +1,6310 @@
+{
+ "components": {
+  "schemas": {
+   "BacktestRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "buy_fee": {
+      "anyOf": [
+       {
+        "exclusiveMaximum": 1.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Buy Fee"
+     },
+     "dataset": {
+      "default": "real",
+      "enum": [
+       "real",
+       "synthetic"
+      ],
+      "title": "Dataset",
+      "type": "string"
+     },
+     "end_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "End Date"
+     },
+     "mode": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mode"
+     },
+     "rebalance": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rebalance"
+     },
+     "relation": {
+      "anyOf": [
+       {
+        "enum": [
+         "known",
+         "random"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Relation"
+     },
+     "sell_fee": {
+      "anyOf": [
+       {
+        "exclusiveMaximum": 1.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sell Fee"
+     },
+     "sell_tax": {
+      "anyOf": [
+       {
+        "exclusiveMaximum": 1.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sell Tax"
+     },
+     "slippage": {
+      "anyOf": [
+       {
+        "exclusiveMaximum": 1.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Slippage"
+     },
+     "start_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Start Date"
+     },
+     "symbols": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "maxItems": 30,
+        "minItems": 1,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Symbols"
+     },
+     "top_n": {
+      "anyOf": [
+       {
+        "maximum": 30.0,
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Top N"
+     }
+    },
+    "title": "BacktestRequest",
+    "type": "object"
+   },
+   "Body_upload_document_api_documents_upload_post": {
+    "properties": {
+     "doc_type": {
+      "title": "Doc Type",
+      "type": "string"
+     },
+     "file": {
+      "contentMediaType": "application/octet-stream",
+      "title": "File",
+      "type": "string"
+     },
+     "fiscal_year": {
+      "anyOf": [
+       {
+        "maximum": 2100.0,
+        "minimum": 1990.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fiscal Year"
+     },
+     "period": {
+      "anyOf": [
+       {
+        "pattern": "^\\d{4}(-Q[1-4]|-H[12])?$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Period"
+     },
+     "published_at": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Published At"
+     },
+     "source_url": {
+      "anyOf": [
+       {
+        "maxLength": 500,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source Url"
+     },
+     "symbol": {
+      "pattern": "^[A-Za-z][A-Za-z0-9]{2,4}$",
+      "title": "Symbol",
+      "type": "string"
+     }
+    },
+    "required": [
+     "file",
+     "symbol",
+     "doc_type"
+    ],
+    "title": "Body_upload_document_api_documents_upload_post",
+    "type": "object"
+   },
+   "CancelResponse": {
+    "properties": {
+     "job_id": {
+      "title": "Job Id",
+      "type": "string"
+     },
+     "message": {
+      "title": "Message",
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "cancelled",
+       "cancel_requested"
+      ],
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "job_id",
+     "status",
+     "message"
+    ],
+    "title": "CancelResponse",
+    "type": "object"
+   },
+   "CatalogYear": {
+    "properties": {
+     "catalog_id": {
+      "title": "Catalog Id",
+      "type": "integer"
+     },
+     "fiscal_year": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fiscal Year"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "size_bytes": {
+      "title": "Size Bytes",
+      "type": "integer"
+     },
+     "stored_document_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Stored Document Id"
+     }
+    },
+    "required": [
+     "catalog_id",
+     "fiscal_year",
+     "size_bytes",
+     "stored_document_id",
+     "note"
+    ],
+    "title": "CatalogYear",
+    "type": "object"
+   },
+   "ChangesImportResponse": {
+    "properties": {
+     "coverage": {
+      "$ref": "#/components/schemas/Coverage"
+     },
+     "rows": {
+      "title": "Rows",
+      "type": "integer"
+     },
+     "sha256": {
+      "title": "Sha256",
+      "type": "string"
+     }
+    },
+    "required": [
+     "rows",
+     "sha256",
+     "coverage"
+    ],
+    "title": "ChangesImportResponse",
+    "type": "object"
+   },
+   "ConfigResponse": {
+    "properties": {
+     "backtest": {
+      "additionalProperties": true,
+      "title": "Backtest",
+      "type": "object"
+     },
+     "changelog": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Changelog"
+     },
+     "config_hash": {
+      "title": "Config Hash",
+      "type": "string"
+     },
+     "data_requirements": {
+      "additionalProperties": true,
+      "title": "Data Requirements",
+      "type": "object"
+     },
+     "scoring": {
+      "$ref": "#/components/schemas/ScoringConfigOut"
+     },
+     "sector_metrics": {
+      "$ref": "#/components/schemas/SectorConfigOut"
+     },
+     "versions": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Versions",
+      "type": "object"
+     }
+    },
+    "required": [
+     "config_hash",
+     "versions",
+     "scoring",
+     "sector_metrics",
+     "data_requirements",
+     "backtest"
+    ],
+    "title": "ConfigResponse",
+    "type": "object"
+   },
+   "Constituent": {
+    "properties": {
+     "effective_from": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Effective From"
+     },
+     "effective_to": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Effective To"
+     },
+     "sector": {
+      "title": "Sector",
+      "type": "string"
+     },
+     "source": {
+      "title": "Source",
+      "type": "string"
+     },
+     "symbol": {
+      "title": "Symbol",
+      "type": "string"
+     },
+     "verified": {
+      "title": "Verified",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "symbol",
+     "sector",
+     "effective_from",
+     "effective_to",
+     "verified",
+     "source"
+    ],
+    "title": "Constituent",
+    "type": "object"
+   },
+   "ConstituentsResponse": {
+    "properties": {
+     "basis": {
+      "anyOf": [
+       {
+        "enum": [
+         "OBSERVED_SNAPSHOT",
+         "VERIFIED_HISTORY"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Basis"
+     },
+     "coverage": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Coverage"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "date": {
+      "format": "date",
+      "title": "Date",
+      "type": "string"
+     },
+     "members": {
+      "items": {
+       "$ref": "#/components/schemas/Constituent"
+      },
+      "title": "Members",
+      "type": "array"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     },
+     "timezone": {
+      "default": "Asia/Ho_Chi_Minh",
+      "title": "Timezone",
+      "type": "string"
+     },
+     "verified": {
+      "title": "Verified",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "date",
+     "verified",
+     "members",
+     "coverage"
+    ],
+    "title": "ConstituentsResponse",
+    "type": "object"
+   },
+   "Coverage": {
+    "properties": {
+     "changes_file_sha256": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Changes File Sha256"
+     },
+     "notes": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Notes",
+      "type": "array"
+     },
+     "observed_days": {
+      "description": "Các ngày có OBSERVED_SNAPSHOT",
+      "items": {
+       "format": "date",
+       "type": "string"
+      },
+      "title": "Observed Days",
+      "type": "array"
+     },
+     "observed_on": {
+      "format": "date",
+      "title": "Observed On",
+      "type": "string"
+     },
+     "verified_from": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "VERIFIED_HISTORY từ vn30_changes.csv",
+      "title": "Verified From"
+     },
+     "verified_to": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Verified To"
+     }
+    },
+    "required": [
+     "verified_from",
+     "verified_to",
+     "observed_on",
+     "observed_days",
+     "changes_file_sha256",
+     "notes"
+    ],
+    "title": "Coverage",
+    "type": "object"
+   },
+   "CoverageRow": {
+    "properties": {
+     "catalog": {
+      "items": {
+       "$ref": "#/components/schemas/CatalogYear"
+      },
+      "title": "Catalog",
+      "type": "array"
+     },
+     "status": {
+      "description": "CO_TAI_LIEU | CHUA_CO",
+      "title": "Status",
+      "type": "string"
+     },
+     "stored": {
+      "title": "Stored",
+      "type": "integer"
+     },
+     "stored_types": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Stored Types",
+      "type": "array"
+     },
+     "symbol": {
+      "title": "Symbol",
+      "type": "string"
+     }
+    },
+    "required": [
+     "symbol",
+     "status",
+     "catalog",
+     "stored",
+     "stored_types"
+    ],
+    "title": "CoverageRow",
+    "type": "object"
+   },
+   "DataFreshness": {
+    "description": "How old the inputs of a run are; dates are VN trading/fiscal dates.",
+    "properties": {
+     "as_of_date": {
+      "format": "date",
+      "title": "As Of Date",
+      "type": "string"
+     },
+     "financial_period_latest": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Financial Period Latest"
+     },
+     "financial_period_oldest": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Financial Period Oldest"
+     },
+     "known_at": {
+      "description": "Mốc cắt: chỉ dữ liệu tải trước thời điểm này",
+      "format": "date-time",
+      "title": "Known At",
+      "type": "string"
+     },
+     "news_checked_latest": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "News Checked Latest"
+     },
+     "news_checked_oldest": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "News Checked Oldest"
+     },
+     "price_note": {
+      "description": "Phiên giá mới nhất so với ngày phân tích, bằng lời",
+      "title": "Price Note",
+      "type": "string"
+     },
+     "price_session_latest": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price Session Latest"
+     },
+     "price_session_oldest": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Phiên cuối cũ nhất trong các mã",
+      "title": "Price Session Oldest"
+     },
+     "stale_price_symbols": {
+      "description": "Mã có phiên giá cuối trễ hơn price_stale_calendar_days",
+      "items": {
+       "type": "string"
+      },
+      "title": "Stale Price Symbols",
+      "type": "array"
+     },
+     "timezone": {
+      "default": "Asia/Ho_Chi_Minh",
+      "title": "Timezone",
+      "type": "string"
+     }
+    },
+    "required": [
+     "known_at",
+     "as_of_date",
+     "price_note",
+     "price_session_latest",
+     "price_session_oldest",
+     "financial_period_latest",
+     "financial_period_oldest",
+     "news_checked_latest",
+     "news_checked_oldest",
+     "stale_price_symbols"
+    ],
+    "title": "DataFreshness",
+    "type": "object"
+   },
+   "DocumentCoverageResponse": {
+    "properties": {
+     "attribution": {
+      "title": "Attribution",
+      "type": "string"
+     },
+     "document_type_in_index": {
+      "title": "Document Type In Index",
+      "type": "string"
+     },
+     "doi": {
+      "title": "Doi",
+      "type": "string"
+     },
+     "index_imported_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Index Imported At"
+     },
+     "index_sha256": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Index Sha256"
+     },
+     "license": {
+      "title": "License",
+      "type": "string"
+     },
+     "limitations": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Limitations",
+      "type": "array"
+     },
+     "ocr": {
+      "additionalProperties": true,
+      "title": "Ocr",
+      "type": "object"
+     },
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/CoverageRow"
+      },
+      "title": "Rows",
+      "type": "array"
+     },
+     "source": {
+      "title": "Source",
+      "type": "string"
+     },
+     "symbols_total": {
+      "title": "Symbols Total",
+      "type": "integer"
+     },
+     "symbols_with_documents": {
+      "title": "Symbols With Documents",
+      "type": "integer"
+     },
+     "types": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Types",
+      "type": "object"
+     }
+    },
+    "required": [
+     "source",
+     "doi",
+     "license",
+     "attribution",
+     "index_imported_at",
+     "index_sha256",
+     "document_type_in_index",
+     "symbols_total",
+     "symbols_with_documents",
+     "rows",
+     "ocr",
+     "types",
+     "limitations"
+    ],
+    "title": "DocumentCoverageResponse",
+    "type": "object"
+   },
+   "DocumentHit": {
+    "properties": {
+     "doc_type": {
+      "title": "Doc Type",
+      "type": "string"
+     },
+     "document_id": {
+      "title": "Document Id",
+      "type": "integer"
+     },
+     "fiscal_year": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fiscal Year"
+     },
+     "page": {
+      "title": "Page",
+      "type": "integer"
+     },
+     "rank": {
+      "title": "Rank",
+      "type": "number"
+     },
+     "snippet": {
+      "items": {
+       "$ref": "#/components/schemas/SnippetPart"
+      },
+      "title": "Snippet",
+      "type": "array"
+     },
+     "symbol": {
+      "title": "Symbol",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "document_id",
+     "symbol",
+     "doc_type",
+     "fiscal_year",
+     "title",
+     "page",
+     "snippet",
+     "rank"
+    ],
+    "title": "DocumentHit",
+    "type": "object"
+   },
+   "DocumentListResponse": {
+    "properties": {
+     "documents": {
+      "items": {
+       "$ref": "#/components/schemas/DocumentOut"
+      },
+      "title": "Documents",
+      "type": "array"
+     },
+     "filters": {
+      "additionalProperties": true,
+      "title": "Filters",
+      "type": "object"
+     },
+     "hits": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/DocumentHit"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Có khi truyền q",
+      "title": "Hits"
+     },
+     "hits_total": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hits Total"
+     },
+     "not_found_message": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Not Found Message"
+     },
+     "page": {
+      "$ref": "#/components/schemas/Page"
+     }
+    },
+    "required": [
+     "filters",
+     "documents",
+     "page"
+    ],
+    "title": "DocumentListResponse",
+    "type": "object"
+   },
+   "DocumentOut": {
+    "properties": {
+     "available_at": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Available At"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "doc_type": {
+      "title": "Doc Type",
+      "type": "string"
+     },
+     "doc_type_label": {
+      "title": "Doc Type Label",
+      "type": "string"
+     },
+     "download_url": {
+      "title": "Download Url",
+      "type": "string"
+     },
+     "file_name": {
+      "title": "File Name",
+      "type": "string"
+     },
+     "fiscal_year": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fiscal Year"
+     },
+     "flags": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Flags",
+      "type": "array"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "license": {
+      "title": "License",
+      "type": "string"
+     },
+     "ocr_pages": {
+      "title": "Ocr Pages",
+      "type": "integer"
+     },
+     "pages": {
+      "title": "Pages",
+      "type": "integer"
+     },
+     "period": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Period"
+     },
+     "publication_inferred": {
+      "title": "Publication Inferred",
+      "type": "boolean"
+     },
+     "published_at": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Published At"
+     },
+     "sha256": {
+      "title": "Sha256",
+      "type": "string"
+     },
+     "size_bytes": {
+      "title": "Size Bytes",
+      "type": "integer"
+     },
+     "source": {
+      "title": "Source",
+      "type": "string"
+     },
+     "source_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source Url"
+     },
+     "symbol": {
+      "title": "Symbol",
+      "type": "string"
+     },
+     "text_pages": {
+      "title": "Text Pages",
+      "type": "integer"
+     },
+     "text_status": {
+      "title": "Text Status",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "symbol",
+     "doc_type",
+     "doc_type_label",
+     "fiscal_year",
+     "period",
+     "title",
+     "file_name",
+     "pages",
+     "size_bytes",
+     "sha256",
+     "source",
+     "source_url",
+     "license",
+     "published_at",
+     "available_at",
+     "publication_inferred",
+     "text_status",
+     "text_pages",
+     "ocr_pages",
+     "flags",
+     "created_at",
+     "download_url"
+    ],
+    "title": "DocumentOut",
+    "type": "object"
+   },
+   "DocumentPageResponse": {
+    "properties": {
+     "citation": {
+      "title": "Citation",
+      "type": "string"
+     },
+     "document_id": {
+      "title": "Document Id",
+      "type": "integer"
+     },
+     "method": {
+      "title": "Method",
+      "type": "string"
+     },
+     "page": {
+      "title": "Page",
+      "type": "integer"
+     },
+     "pages": {
+      "title": "Pages",
+      "type": "integer"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "document_id",
+     "page",
+     "pages",
+     "method",
+     "text",
+     "citation"
+    ],
+    "title": "DocumentPageResponse",
+    "type": "object"
+   },
+   "DocumentSummaryResponse": {
+    "properties": {
+     "citation": {
+      "title": "Citation",
+      "type": "string"
+     },
+     "document_id": {
+      "title": "Document Id",
+      "type": "integer"
+     },
+     "found": {
+      "title": "Found",
+      "type": "boolean"
+     },
+     "message": {
+      "title": "Message",
+      "type": "string"
+     },
+     "method": {
+      "title": "Method",
+      "type": "string"
+     },
+     "sentences": {
+      "items": {
+       "$ref": "#/components/schemas/SummarySentence"
+      },
+      "title": "Sentences",
+      "type": "array"
+     },
+     "terms": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Terms",
+      "type": "array"
+     },
+     "topic": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Topic"
+     }
+    },
+    "required": [
+     "document_id",
+     "topic",
+     "terms",
+     "found",
+     "message",
+     "method",
+     "sentences",
+     "citation"
+    ],
+    "title": "DocumentSummaryResponse",
+    "type": "object"
+   },
+   "ErrorBody": {
+    "properties": {
+     "code": {
+      "description": "Mã lỗi ổn định, ví dụ JOB_ALREADY_RUNNING",
+      "title": "Code",
+      "type": "string"
+     },
+     "details": {
+      "anyOf": [
+       {},
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Details"
+     },
+     "message": {
+      "title": "Message",
+      "type": "string"
+     }
+    },
+    "required": [
+     "code",
+     "message"
+    ],
+    "title": "ErrorBody",
+    "type": "object"
+   },
+   "ErrorResponse": {
+    "properties": {
+     "error": {
+      "$ref": "#/components/schemas/ErrorBody"
+     }
+    },
+    "required": [
+     "error"
+    ],
+    "title": "ErrorResponse",
+    "type": "object"
+   },
+   "FetchDocumentsRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "catalog_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "maxItems": 30,
+      "minItems": 1,
+      "title": "Catalog Ids",
+      "type": "array"
+     }
+    },
+    "required": [
+     "catalog_ids"
+    ],
+    "title": "FetchDocumentsRequest",
+    "type": "object"
+   },
+   "FinancialRow": {
+    "properties": {
+     "available_at": {
+      "format": "date-time",
+      "title": "Available At",
+      "type": "string"
+     },
+     "fetched_at": {
+      "format": "date-time",
+      "title": "Fetched At",
+      "type": "string"
+     },
+     "metric": {
+      "title": "Metric",
+      "type": "string"
+     },
+     "period_end": {
+      "format": "date",
+      "title": "Period End",
+      "type": "string"
+     },
+     "period_type": {
+      "title": "Period Type",
+      "type": "string"
+     },
+     "source": {
+      "title": "Source",
+      "type": "string"
+     },
+     "statement": {
+      "title": "Statement",
+      "type": "string"
+     },
+     "unit": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unit"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     }
+    },
+    "required": [
+     "statement",
+     "metric",
+     "period_end",
+     "period_type",
+     "value",
+     "unit",
+     "source",
+     "fetched_at",
+     "available_at"
+    ],
+    "title": "FinancialRow",
+    "type": "object"
+   },
+   "FinancialsResponse": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/FinancialRow"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "known_at": {
+      "format": "date-time",
+      "title": "Known At",
+      "type": "string"
+     },
+     "page": {
+      "$ref": "#/components/schemas/Page"
+     },
+     "periods": {
+      "items": {
+       "format": "date",
+       "type": "string"
+      },
+      "title": "Periods",
+      "type": "array"
+     },
+     "run_id": {
+      "title": "Run Id",
+      "type": "string"
+     },
+     "symbol": {
+      "title": "Symbol",
+      "type": "string"
+     },
+     "timezone": {
+      "default": "Asia/Ho_Chi_Minh",
+      "title": "Timezone",
+      "type": "string"
+     }
+    },
+    "required": [
+     "symbol",
+     "run_id",
+     "known_at",
+     "periods",
+     "items",
+     "page"
+    ],
+    "title": "FinancialsResponse",
+    "type": "object"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "title": "Detail",
+      "type": "array"
+     }
+    },
+    "title": "HTTPValidationError",
+    "type": "object"
+   },
+   "HealthResponse": {
+    "properties": {
+     "active_jobs": {
+      "items": {
+       "$ref": "#/components/schemas/JobInfo"
+      },
+      "title": "Active Jobs",
+      "type": "array"
+     },
+     "api_key_present": {
+      "title": "Api Key Present",
+      "type": "boolean"
+     },
+     "config_hash": {
+      "title": "Config Hash",
+      "type": "string"
+     },
+     "config_versions": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Config Versions",
+      "type": "object"
+     },
+     "data_mode": {
+      "description": "demo = dữ liệu SYNTHETIC (mã giả, DB riêng), không phải dữ liệu thị trường",
+      "enum": [
+       "real",
+       "demo"
+      ],
+      "title": "Data Mode",
+      "type": "string"
+     },
+     "generated_at": {
+      "format": "date-time",
+      "title": "Generated At",
+      "type": "string"
+     },
+     "scoring_version": {
+      "title": "Scoring Version",
+      "type": "string"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     },
+     "timezone": {
+      "default": "Asia/Ho_Chi_Minh",
+      "title": "Timezone",
+      "type": "string"
+     },
+     "writer": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Writer"
+     }
+    },
+    "required": [
+     "status",
+     "generated_at",
+     "scoring_version",
+     "config_hash",
+     "config_versions",
+     "api_key_present",
+     "active_jobs",
+     "data_mode"
+    ],
+    "title": "HealthResponse",
+    "type": "object"
+   },
+   "JobAccepted": {
+    "properties": {
+     "cancel_url": {
+      "title": "Cancel Url",
+      "type": "string"
+     },
+     "job_id": {
+      "title": "Job Id",
+      "type": "string"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "message": {
+      "title": "Message",
+      "type": "string"
+     },
+     "status": {
+      "const": "accepted",
+      "title": "Status",
+      "type": "string"
+     },
+     "status_url": {
+      "title": "Status Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "job_id",
+     "kind",
+     "status",
+     "status_url",
+     "cancel_url",
+     "message"
+    ],
+    "title": "JobAccepted",
+    "type": "object"
+   },
+   "JobInfo": {
+    "properties": {
+     "cancel_requested": {
+      "default": false,
+      "title": "Cancel Requested",
+      "type": "boolean"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     },
+     "job_id": {
+      "title": "Job Id",
+      "type": "string"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "progress": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Progress"
+     },
+     "stage": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Stage"
+     },
+     "status": {
+      "enum": [
+       "pending",
+       "running",
+       "completed",
+       "failed",
+       "interrupted",
+       "cancelled"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "timing": {
+      "additionalProperties": true,
+      "title": "Timing",
+      "type": "object"
+     }
+    },
+    "required": [
+     "job_id",
+     "kind",
+     "status",
+     "timing",
+     "created_at"
+    ],
+    "title": "JobInfo",
+    "type": "object"
+   },
+   "JobResult": {
+    "properties": {
+     "cancel_requested": {
+      "default": false,
+      "title": "Cancel Requested",
+      "type": "boolean"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     },
+     "job_id": {
+      "title": "Job Id",
+      "type": "string"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "progress": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Progress"
+     },
+     "result": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Result"
+     },
+     "stage": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Stage"
+     },
+     "status": {
+      "enum": [
+       "pending",
+       "running",
+       "completed",
+       "failed",
+       "interrupted",
+       "cancelled"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "timing": {
+      "additionalProperties": true,
+      "title": "Timing",
+      "type": "object"
+     }
+    },
+    "required": [
+     "job_id",
+     "kind",
+     "status",
+     "timing",
+     "created_at"
+    ],
+    "title": "JobResult",
+    "type": "object"
+   },
+   "LogEntry": {
+    "properties": {
+     "logged_at": {
+      "format": "date-time",
+      "title": "Logged At",
+      "type": "string"
+     },
+     "message": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Message"
+     },
+     "seconds": {
+      "title": "Seconds",
+      "type": "number"
+     },
+     "stage": {
+      "title": "Stage",
+      "type": "string"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     },
+     "symbol": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Symbol"
+     }
+    },
+    "required": [
+     "symbol",
+     "stage",
+     "status",
+     "seconds",
+     "message",
+     "logged_at"
+    ],
+    "title": "LogEntry",
+    "type": "object"
+   },
+   "LogsResponse": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/RunLogSummary"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "page": {
+      "$ref": "#/components/schemas/Page"
+     },
+     "timezone": {
+      "default": "Asia/Ho_Chi_Minh",
+      "title": "Timezone",
+      "type": "string"
+     }
+    },
+    "required": [
+     "items",
+     "page"
+    ],
+    "title": "LogsResponse",
+    "type": "object"
+   },
+   "MarginConfigOut": {
+    "additionalProperties": true,
+    "properties": {
+     "cap_score": {
+      "title": "Cap Score",
+      "type": "number"
+     },
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "measure": {
+      "title": "Measure",
+      "type": "string"
+     },
+     "min_votes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Min Votes"
+     },
+     "validation": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Validation"
+     }
+    },
+    "required": [
+     "enabled",
+     "measure",
+     "cap_score"
+    ],
+    "title": "MarginConfigOut",
+    "type": "object"
+   },
+   "MembershipBasis": {
+    "properties": {
+     "basis": {
+      "enum": [
+       "OBSERVED_SNAPSHOT",
+       "VERIFIED_HISTORY"
+      ],
+      "title": "Basis",
+      "type": "string"
+     },
+     "day": {
+      "format": "date",
+      "title": "Day",
+      "type": "string"
+     },
+     "source": {
+      "title": "Source",
+      "type": "string"
+     }
+    },
+    "required": [
+     "basis",
+     "day",
+     "source"
+    ],
+    "title": "MembershipBasis",
+    "type": "object"
+   },
+   "ModeRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "mode": {
+      "enum": [
+       "real",
+       "demo"
+      ],
+      "title": "Mode",
+      "type": "string"
+     }
+    },
+    "required": [
+     "mode"
+    ],
+    "title": "ModeRequest",
+    "type": "object"
+   },
+   "ModeResponse": {
+    "properties": {
+     "database": {
+      "description": "Tên file DB đang dùng (không lộ đường dẫn)",
+      "title": "Database",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "mode": {
+      "enum": [
+       "real",
+       "demo"
+      ],
+      "title": "Mode",
+      "type": "string"
+     },
+     "provider_source": {
+      "title": "Provider Source",
+      "type": "string"
+     }
+    },
+    "required": [
+     "mode",
+     "label",
+     "database",
+     "provider_source"
+    ],
+    "title": "ModeResponse",
+    "type": "object"
+   },
+   "NewsItemOut": {
+    "properties": {
+     "confidence": {
+      "title": "Confidence",
+      "type": "number"
+     },
+     "direction": {
+      "title": "Direction",
+      "type": "string"
+     },
+     "eligible": {
+      "title": "Eligible",
+      "type": "boolean"
+     },
+     "event_type": {
+      "title": "Event Type",
+      "type": "string"
+     },
+     "link_note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Link Note"
+     },
+     "matched_terms": {
+      "additionalProperties": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "title": "Matched Terms",
+      "type": "object"
+     },
+     "normalized_title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Văn bản quy tắc từ khóa đã đọc khi có viết tắt được mở rộng",
+      "title": "Normalized Title"
+     },
+     "published_at": {
+      "format": "date-time",
+      "title": "Published At",
+      "type": "string"
+     },
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     },
+     "record_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Record Id"
+     },
+     "sentiment_score": {
+      "title": "Sentiment Score",
+      "type": "number"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Url"
+     },
+     "weight": {
+      "title": "Weight",
+      "type": "number"
+     }
+    },
+    "required": [
+     "record_id",
+     "title",
+     "url",
+     "link_note",
+     "published_at",
+     "event_type",
+     "direction",
+     "sentiment_score",
+     "confidence",
+     "weight",
+     "eligible",
+     "reason",
+     "matched_terms"
+    ],
+    "title": "NewsItemOut",
+    "type": "object"
+   },
+   "NewsResponse": {
+    "properties": {
+     "counts": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Counts",
+      "type": "object"
+     },
+     "flags": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Flags",
+      "type": "array"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/NewsItemOut"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "known_at": {
+      "format": "date-time",
+      "title": "Known At",
+      "type": "string"
+     },
+     "page": {
+      "$ref": "#/components/schemas/Page"
+     },
+     "reasons": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Reasons",
+      "type": "array"
+     },
+     "run_id": {
+      "title": "Run Id",
+      "type": "string"
+     },
+     "score": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Score"
+     },
+     "status": {
+      "enum": [
+       "COMPLETE",
+       "PARTIAL_ANALYSIS",
+       "INSUFFICIENT_DATA"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "symbol": {
+      "title": "Symbol",
+      "type": "string"
+     },
+     "timezone": {
+      "default": "Asia/Ho_Chi_Minh",
+      "title": "Timezone",
+      "type": "string"
+     },
+     "window_days": {
+      "title": "Window Days",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "symbol",
+     "run_id",
+     "known_at",
+     "window_days",
+     "status",
+     "score",
+     "flags",
+     "reasons",
+     "counts",
+     "items",
+     "page"
+    ],
+    "title": "NewsResponse",
+    "type": "object"
+   },
+   "Page": {
+    "properties": {
+     "limit": {
+      "title": "Limit",
+      "type": "integer"
+     },
+     "next_offset": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Offset"
+     },
+     "offset": {
+      "title": "Offset",
+      "type": "integer"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "limit",
+     "offset",
+     "total",
+     "next_offset"
+    ],
+    "title": "Page",
+    "type": "object"
+   },
+   "PriceResponse": {
+    "properties": {
+     "bars": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Bars",
+      "type": "array"
+     },
+     "end": {
+      "format": "date",
+      "title": "End",
+      "type": "string"
+     },
+     "indicators": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "?indicators=true: chuỗi MA/RSI/MACD tính bằng mã chấm điểm",
+      "title": "Indicators"
+     },
+     "known_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Known At"
+     },
+     "price_unit": {
+      "title": "Price Unit",
+      "type": "string"
+     },
+     "source": {
+      "title": "Source",
+      "type": "string"
+     },
+     "start": {
+      "format": "date",
+      "title": "Start",
+      "type": "string"
+     },
+     "symbol": {
+      "title": "Symbol",
+      "type": "string"
+     },
+     "timezone": {
+      "default": "Asia/Ho_Chi_Minh",
+      "title": "Timezone",
+      "type": "string"
+     },
+     "volume_unit": {
+      "title": "Volume Unit",
+      "type": "string"
+     }
+    },
+    "required": [
+     "symbol",
+     "source",
+     "price_unit",
+     "volume_unit",
+     "start",
+     "end",
+     "known_at",
+     "bars"
+    ],
+    "title": "PriceResponse",
+    "type": "object"
+   },
+   "QualityIssue": {
+    "properties": {
+     "as_of_date": {
+      "format": "date",
+      "title": "As Of Date",
+      "type": "string"
+     },
+     "code": {
+      "title": "Code",
+      "type": "string"
+     },
+     "detail": {
+      "title": "Detail",
+      "type": "string"
+     },
+     "detected_at": {
+      "format": "date-time",
+      "title": "Detected At",
+      "type": "string"
+     },
+     "severity": {
+      "title": "Severity",
+      "type": "string"
+     },
+     "symbol": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Symbol"
+     }
+    },
+    "required": [
+     "symbol",
+     "code",
+     "detail",
+     "severity",
+     "as_of_date",
+     "detected_at"
+    ],
+    "title": "QualityIssue",
+    "type": "object"
+   },
+   "QualityResponse": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/QualityIssue"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "page": {
+      "$ref": "#/components/schemas/Page"
+     }
+    },
+    "required": [
+     "items",
+     "page"
+    ],
+    "title": "QualityResponse",
+    "type": "object"
+   },
+   "RankingResponse": {
+    "properties": {
+     "as_of_date": {
+      "format": "date",
+      "title": "As Of Date",
+      "type": "string"
+     },
+     "by_sector": {
+      "additionalProperties": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "title": "By Sector",
+      "type": "object"
+     },
+     "config_hash": {
+      "title": "Config Hash",
+      "type": "string"
+     },
+     "config_versions": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Config Versions",
+      "type": "object"
+     },
+     "data_freshness": {
+      "$ref": "#/components/schemas/DataFreshness"
+     },
+     "data_hash": {
+      "title": "Data Hash",
+      "type": "string"
+     },
+     "disclaimer": {
+      "title": "Disclaimer",
+      "type": "string"
+     },
+     "generated_at": {
+      "format": "date-time",
+      "title": "Generated At",
+      "type": "string"
+     },
+     "known_at": {
+      "format": "date-time",
+      "title": "Known At",
+      "type": "string"
+     },
+     "main_ranking": {
+      "items": {
+       "$ref": "#/components/schemas/ScoreRow"
+      },
+      "title": "Main Ranking",
+      "type": "array"
+     },
+     "membership": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MembershipBasis"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Căn cứ rổ VN30 của lần chạy (None: lần chạy trước khi có trường này)"
+     },
+     "peer_universe": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Peer Universe",
+      "type": "array"
+     },
+     "result_hash": {
+      "title": "Result Hash",
+      "type": "string"
+     },
+     "run_id": {
+      "title": "Run Id",
+      "type": "string"
+     },
+     "score_meaning": {
+      "title": "Score Meaning",
+      "type": "string"
+     },
+     "secondary_ranking": {
+      "items": {
+       "$ref": "#/components/schemas/ScoreRow"
+      },
+      "title": "Secondary Ranking",
+      "type": "array"
+     },
+     "timezone": {
+      "default": "Asia/Ho_Chi_Minh",
+      "title": "Timezone",
+      "type": "string"
+     },
+     "timing": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "title": "Timing",
+      "type": "object"
+     }
+    },
+    "required": [
+     "run_id",
+     "as_of_date",
+     "known_at",
+     "generated_at",
+     "data_freshness",
+     "config_hash",
+     "config_versions",
+     "data_hash",
+     "result_hash",
+     "peer_universe",
+     "main_ranking",
+     "secondary_ranking",
+     "by_sector",
+     "disclaimer",
+     "score_meaning"
+    ],
+    "title": "RankingResponse",
+    "type": "object"
+   },
+   "RefreshRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "resume": {
+      "default": false,
+      "title": "Resume",
+      "type": "boolean"
+     },
+     "symbols": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "maxItems": 30,
+        "minItems": 1,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Symbols"
+     }
+    },
+    "title": "RefreshRequest",
+    "type": "object"
+   },
+   "ReportEntry": {
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "download_url": {
+      "title": "Download Url",
+      "type": "string"
+     },
+     "file_sha256": {
+      "title": "File Sha256",
+      "type": "string"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "report_id": {
+      "title": "Report Id",
+      "type": "string"
+     },
+     "run_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Run Id"
+     },
+     "symbol": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Symbol"
+     }
+    },
+    "required": [
+     "report_id",
+     "kind",
+     "created_at",
+     "file_sha256",
+     "download_url"
+    ],
+    "title": "ReportEntry",
+    "type": "object"
+   },
+   "ReportRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "run_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Run Id"
+     }
+    },
+    "title": "ReportRequest",
+    "type": "object"
+   },
+   "ReportsPage": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ReportEntry"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "page": {
+      "$ref": "#/components/schemas/Page"
+     }
+    },
+    "required": [
+     "items",
+     "page"
+    ],
+    "title": "ReportsPage",
+    "type": "object"
+   },
+   "RunAccepted": {
+    "properties": {
+     "as_of_date": {
+      "format": "date",
+      "title": "As Of Date",
+      "type": "string"
+     },
+     "cancel_url": {
+      "title": "Cancel Url",
+      "type": "string"
+     },
+     "config_hash": {
+      "title": "Config Hash",
+      "type": "string"
+     },
+     "job_id": {
+      "title": "Job Id",
+      "type": "string"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "message": {
+      "title": "Message",
+      "type": "string"
+     },
+     "peer_universe_size": {
+      "title": "Peer Universe Size",
+      "type": "integer"
+     },
+     "run_id": {
+      "title": "Run Id",
+      "type": "string"
+     },
+     "status": {
+      "const": "accepted",
+      "title": "Status",
+      "type": "string"
+     },
+     "status_url": {
+      "title": "Status Url",
+      "type": "string"
+     },
+     "symbols": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Symbols",
+      "type": "array"
+     }
+    },
+    "required": [
+     "job_id",
+     "kind",
+     "status",
+     "status_url",
+     "cancel_url",
+     "message",
+     "run_id",
+     "as_of_date",
+     "symbols",
+     "peer_universe_size",
+     "config_hash"
+    ],
+    "title": "RunAccepted",
+    "type": "object"
+   },
+   "RunLogSummary": {
+    "properties": {
+     "as_of_date": {
+      "format": "date",
+      "title": "As Of Date",
+      "type": "string"
+     },
+     "entries": {
+      "items": {
+       "$ref": "#/components/schemas/LogEntry"
+      },
+      "title": "Entries",
+      "type": "array"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "progress": {
+      "title": "Progress",
+      "type": "number"
+     },
+     "run_id": {
+      "title": "Run Id",
+      "type": "string"
+     },
+     "seconds_by_stage": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "title": "Seconds By Stage",
+      "type": "object"
+     },
+     "started_at": {
+      "format": "date-time",
+      "title": "Started At",
+      "type": "string"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     },
+     "symbols": {
+      "title": "Symbols",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "run_id",
+     "kind",
+     "status",
+     "as_of_date",
+     "symbols",
+     "progress",
+     "started_at",
+     "finished_at",
+     "seconds_by_stage",
+     "entries"
+    ],
+    "title": "RunLogSummary",
+    "type": "object"
+   },
+   "RunRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "as_of_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "As Of Date"
+     },
+     "config_version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Phiên bản scoring/sector_metrics hoặc tiền tố config_hash (>= 8 ký tự)",
+      "title": "Config Version"
+     },
+     "symbols": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "maxItems": 30,
+        "minItems": 1,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Symbols"
+     }
+    },
+    "title": "RunRequest",
+    "type": "object"
+   },
+   "RunStatus": {
+    "properties": {
+     "as_of_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "As Of Date"
+     },
+     "cancel_requested": {
+      "default": false,
+      "title": "Cancel Requested",
+      "type": "boolean"
+     },
+     "config_hash": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Config Hash"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     },
+     "job_id": {
+      "title": "Job Id",
+      "type": "string"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "progress": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Progress"
+     },
+     "run_id": {
+      "title": "Run Id",
+      "type": "string"
+     },
+     "stage": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Stage"
+     },
+     "status": {
+      "enum": [
+       "pending",
+       "running",
+       "completed",
+       "failed",
+       "interrupted",
+       "cancelled"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "timing": {
+      "additionalProperties": true,
+      "title": "Timing",
+      "type": "object"
+     }
+    },
+    "required": [
+     "job_id",
+     "kind",
+     "status",
+     "timing",
+     "created_at",
+     "run_id"
+    ],
+    "title": "RunStatus",
+    "type": "object"
+   },
+   "RunSummary": {
+    "properties": {
+     "as_of_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "As Of Date"
+     },
+     "config_hash": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Config Hash"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     },
+     "format": {
+      "description": "legacy = lưu trước giai đoạn 3, chỉ liệt kê, không đọc được kết quả",
+      "enum": [
+       "v3",
+       "legacy"
+      ],
+      "title": "Format",
+      "type": "string"
+     },
+     "main": {
+      "title": "Main",
+      "type": "integer"
+     },
+     "result_hash": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Result Hash"
+     },
+     "run_id": {
+      "title": "Run Id",
+      "type": "string"
+     },
+     "secondary": {
+      "title": "Secondary",
+      "type": "integer"
+     },
+     "status": {
+      "enum": [
+       "pending",
+       "running",
+       "completed",
+       "failed",
+       "interrupted",
+       "cancelled"
+      ],
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "run_id",
+     "status",
+     "as_of_date",
+     "created_at",
+     "finished_at",
+     "config_hash",
+     "result_hash",
+     "main",
+     "secondary",
+     "format"
+    ],
+    "title": "RunSummary",
+    "type": "object"
+   },
+   "RunsPage": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/RunSummary"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "page": {
+      "$ref": "#/components/schemas/Page"
+     }
+    },
+    "required": [
+     "items",
+     "page"
+    ],
+    "title": "RunsPage",
+    "type": "object"
+   },
+   "ScoreRow": {
+    "properties": {
+     "as_of_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "As Of Date"
+     },
+     "data_completeness": {
+      "default": 0.0,
+      "title": "Data Completeness",
+      "type": "number"
+     },
+     "fa_score": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fa Score"
+     },
+     "financials_period": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Financials Period"
+     },
+     "flags": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Flags",
+      "type": "array"
+     },
+     "news_cutoff": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "News Cutoff"
+     },
+     "news_score": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "News Score"
+     },
+     "percentile": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Percentile"
+     },
+     "price_as_of": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price As Of"
+     },
+     "rank": {
+      "default": 0,
+      "title": "Rank",
+      "type": "integer"
+     },
+     "rank_before_margin_cap": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rank Before Margin Cap"
+     },
+     "reasons": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Reasons",
+      "type": "array"
+     },
+     "sector": {
+      "title": "Sector",
+      "type": "string"
+     },
+     "sector_rank": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sector Rank"
+     },
+     "source": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source"
+     },
+     "status": {
+      "enum": [
+       "COMPLETE",
+       "PARTIAL_ANALYSIS",
+       "INSUFFICIENT_DATA"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "symbol": {
+      "title": "Symbol",
+      "type": "string"
+     },
+     "ta_score": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ta Score"
+     },
+     "tier": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tier"
+     },
+     "total_score": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total Score"
+     },
+     "total_score_before_margin_cap": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "S nếu không chặn đỉnh biên (luôn hiển thị cạnh S)",
+      "title": "Total Score Before Margin Cap"
+     }
+    },
+    "required": [
+     "symbol",
+     "sector",
+     "status"
+    ],
+    "title": "ScoreRow",
+    "type": "object"
+   },
+   "ScoringConfigOut": {
+    "additionalProperties": true,
+    "properties": {
+     "disclaimer": {
+      "title": "Disclaimer",
+      "type": "string"
+     },
+     "score_meaning": {
+      "title": "Score Meaning",
+      "type": "string"
+     },
+     "weights": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "title": "Weights",
+      "type": "object"
+     }
+    },
+    "required": [
+     "weights",
+     "disclaimer",
+     "score_meaning"
+    ],
+    "title": "ScoringConfigOut",
+    "type": "object"
+   },
+   "SectorConfigOut": {
+    "additionalProperties": true,
+    "properties": {
+     "volatile_margin": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MarginConfigOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "title": "SectorConfigOut",
+    "type": "object"
+   },
+   "SensitivityResponse": {
+    "properties": {
+     "as_of_date": {
+      "format": "date",
+      "title": "As Of Date",
+      "type": "string"
+     },
+     "base": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Base"
+     },
+     "note": {
+      "title": "Note",
+      "type": "string"
+     },
+     "per_stock": {
+      "additionalProperties": true,
+      "title": "Per Stock",
+      "type": "object"
+     },
+     "run_id": {
+      "title": "Run Id",
+      "type": "string"
+     },
+     "sets": {
+      "additionalProperties": true,
+      "title": "Sets",
+      "type": "object"
+     },
+     "stocks": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Stocks"
+     }
+    },
+    "required": [
+     "run_id",
+     "as_of_date",
+     "base",
+     "stocks",
+     "sets",
+     "per_stock",
+     "note"
+    ],
+    "title": "SensitivityResponse",
+    "type": "object"
+   },
+   "SnippetPart": {
+    "properties": {
+     "match": {
+      "title": "Match",
+      "type": "boolean"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text",
+     "match"
+    ],
+    "title": "SnippetPart",
+    "type": "object"
+   },
+   "StockAnalysisResponse": {
+    "additionalProperties": true,
+    "properties": {
+     "as_of_date": {
+      "format": "date",
+      "title": "As Of Date",
+      "type": "string"
+     },
+     "breakdown": {
+      "additionalProperties": true,
+      "title": "Breakdown",
+      "type": "object"
+     },
+     "config_hash": {
+      "title": "Config Hash",
+      "type": "string"
+     },
+     "data_completeness": {
+      "title": "Data Completeness",
+      "type": "number"
+     },
+     "data_freshness": {
+      "$ref": "#/components/schemas/DataFreshness"
+     },
+     "data_hash": {
+      "title": "Data Hash",
+      "type": "string"
+     },
+     "disclaimer": {
+      "title": "Disclaimer",
+      "type": "string"
+     },
+     "fa_score": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fa Score"
+     },
+     "fa_score_before_margin_cap": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fa Score Before Margin Cap"
+     },
+     "flags": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Flags",
+      "type": "array"
+     },
+     "known_at": {
+      "format": "date-time",
+      "title": "Known At",
+      "type": "string"
+     },
+     "last_price": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Price"
+     },
+     "news_score": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "News Score"
+     },
+     "provenance": {
+      "additionalProperties": true,
+      "title": "Provenance",
+      "type": "object"
+     },
+     "reasons": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Reasons",
+      "type": "array"
+     },
+     "run_id": {
+      "title": "Run Id",
+      "type": "string"
+     },
+     "sector": {
+      "title": "Sector",
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "COMPLETE",
+       "PARTIAL_ANALYSIS",
+       "INSUFFICIENT_DATA"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "symbol": {
+      "title": "Symbol",
+      "type": "string"
+     },
+     "ta_score": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ta Score"
+     },
+     "timezone": {
+      "default": "Asia/Ho_Chi_Minh",
+      "title": "Timezone",
+      "type": "string"
+     },
+     "total_score": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total Score"
+     },
+     "total_score_before_margin_cap": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total Score Before Margin Cap"
+     }
+    },
+    "required": [
+     "run_id",
+     "as_of_date",
+     "known_at",
+     "data_freshness",
+     "symbol",
+     "sector",
+     "status",
+     "data_completeness",
+     "flags",
+     "reasons",
+     "breakdown",
+     "last_price",
+     "provenance",
+     "config_hash",
+     "data_hash",
+     "disclaimer"
+    ],
+    "title": "StockAnalysisResponse",
+    "type": "object"
+   },
+   "SummarySentence": {
+    "properties": {
+     "matched_terms": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Matched Terms",
+      "type": "array"
+     },
+     "page": {
+      "title": "Page",
+      "type": "integer"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "page",
+     "text",
+     "matched_terms"
+    ],
+    "title": "SummarySentence",
+    "type": "object"
+   },
+   "ValidationError": {
+    "properties": {
+     "ctx": {
+      "title": "Context",
+      "type": "object"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "title": "Location",
+      "type": "array"
+     },
+     "msg": {
+      "title": "Message",
+      "type": "string"
+     },
+     "type": {
+      "title": "Error Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError",
+    "type": "object"
+   }
+  }
+ },
+ "info": {
+  "description": "API nghiên cứu nội bộ. Điểm là mức đáp ứng tiêu chí, không phải khuyến nghị.",
+  "title": "VN30 Investment Opportunity Analyzer",
+  "version": "4.0.0"
+ },
+ "openapi": "3.1.0",
+ "paths": {
+  "/api/backtests": {
+   "post": {
+    "operationId": "create_backtest_api_backtests_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BacktestRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobAccepted"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     }
+    },
+    "summary": "Create Backtest"
+   }
+  },
+  "/api/backtests/{backtest_id}": {
+   "get": {
+    "operationId": "backtest_result_api_backtests__backtest_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "backtest_id",
+      "required": true,
+      "schema": {
+       "maxLength": 36,
+       "minLength": 1,
+       "title": "Backtest Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobResult"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     }
+    },
+    "summary": "Backtest Result"
+   }
+  },
+  "/api/backtests/{backtest_id}/report": {
+   "get": {
+    "operationId": "download_backtest_report_api_backtests__backtest_id__report_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "backtest_id",
+      "required": true,
+      "schema": {
+       "maxLength": 36,
+       "minLength": 1,
+       "title": "Backtest Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     }
+    },
+    "summary": "Download Backtest Report"
+   },
+   "post": {
+    "operationId": "backtest_report_api_backtests__backtest_id__report_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "backtest_id",
+      "required": true,
+      "schema": {
+       "maxLength": 36,
+       "minLength": 1,
+       "title": "Backtest Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobAccepted"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     }
+    },
+    "summary": "Backtest Report"
+   }
+  },
+  "/api/config": {
+   "get": {
+    "description": "Configuration in force (principle 6) and the scoring changelog.",
+    "operationId": "config_api_config_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConfigResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Config"
+   }
+  },
+  "/api/data/quality": {
+   "get": {
+    "operationId": "quality_api_data_quality_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "symbol",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "pattern": "^[A-Za-z][A-Za-z0-9]{2,4}$",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Symbol"
+      }
+     },
+     {
+      "description": "Số phần tử mỗi trang",
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "description": "Số phần tử mỗi trang",
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "description": "Vị trí bắt đầu",
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "description": "Vị trí bắt đầu",
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QualityResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Quality"
+   }
+  },
+  "/api/data/refresh": {
+   "post": {
+    "description": "Resumable ingestion; per-symbol stage timings land in run_logs (GET /api/logs).",
+    "operationId": "refresh_api_data_refresh_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/RefreshRequest"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Request"
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobAccepted"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     }
+    },
+    "summary": "Refresh"
+   }
+  },
+  "/api/documents": {
+   "get": {
+    "description": "Stored documents (filters) and, with ``q``, full-text hits with page numbers.",
+    "operationId": "documents_api_documents_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "symbol",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "pattern": "^[A-Za-z][A-Za-z0-9]{2,4}$",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Symbol"
+      }
+     },
+     {
+      "in": "query",
+      "name": "type",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "pattern": "^(annual_report|financial_statement_year|financial_statement_quarter|business_results|company_news|other)$",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Type"
+      }
+     },
+     {
+      "in": "query",
+      "name": "year",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maximum": 2100,
+         "minimum": 1990,
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Year"
+      }
+     },
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 200,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Q"
+      }
+     },
+     {
+      "description": "Số phần tử mỗi trang",
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "description": "Số phần tử mỗi trang",
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "description": "Vị trí bắt đầu",
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "description": "Vị trí bắt đầu",
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DocumentListResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     }
+    },
+    "summary": "Documents"
+   }
+  },
+  "/api/documents/catalog/refresh": {
+   "post": {
+    "description": "Import the Zenodo index (licence checked first) for the configured VN30 symbols.",
+    "operationId": "refresh_document_catalog_api_documents_catalog_refresh_post",
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobAccepted"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     }
+    },
+    "summary": "Refresh Document Catalog"
+   }
+  },
+  "/api/documents/coverage": {
+   "get": {
+    "description": "Per configured VN30 symbol: index entries (Zenodo) and stored documents.",
+    "operationId": "document_coverage_api_documents_coverage_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DocumentCoverageResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Document Coverage"
+   }
+  },
+  "/api/documents/fetch": {
+   "post": {
+    "description": "Download index entries from Zenodo (range requests, SHA-256 checked) and index them.",
+    "operationId": "fetch_documents_api_documents_fetch_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FetchDocumentsRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobAccepted"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     }
+    },
+    "summary": "Fetch Documents"
+   }
+  },
+  "/api/documents/upload": {
+   "post": {
+    "description": "Manual upload of a PDF the user is entitled to use; stored once per SHA-256.",
+    "operationId": "upload_document_api_documents_upload_post",
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_upload_document_api_documents_upload_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DocumentOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "413": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Request Entity Too Large"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     }
+    },
+    "summary": "Upload Document"
+   }
+  },
+  "/api/documents/{document_id}": {
+   "get": {
+    "operationId": "document_detail_api_documents__document_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "document_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Document Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DocumentOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     }
+    },
+    "summary": "Document Detail"
+   }
+  },
+  "/api/documents/{document_id}/file": {
+   "get": {
+    "operationId": "document_file_api_documents__document_id__file_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "document_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Document Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     }
+    },
+    "summary": "Document File"
+   }
+  },
+  "/api/documents/{document_id}/pages/{page_no}": {
+   "get": {
+    "operationId": "document_page_api_documents__document_id__pages__page_no__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "document_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Document Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "page_no",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Page No",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DocumentPageResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     }
+    },
+    "summary": "Document Page"
+   }
+  },
+  "/api/documents/{document_id}/summary": {
+   "get": {
+    "description": "Verbatim sentences with page numbers; nothing found -> found=false, \"Không tìm thấy\".",
+    "operationId": "document_summary_api_documents__document_id__summary_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "document_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Document Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "topic",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 40,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Topic"
+      }
+     },
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 200,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Q"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DocumentSummaryResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     }
+    },
+    "summary": "Document Summary"
+   }
+  },
+  "/api/health": {
+   "get": {
+    "operationId": "health_api_health_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HealthResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Health"
+   }
+  },
+  "/api/jobs/{job_id}": {
+   "get": {
+    "operationId": "get_job_api_jobs__job_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "job_id",
+      "required": true,
+      "schema": {
+       "maxLength": 36,
+       "minLength": 1,
+       "title": "Job Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobResult"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     }
+    },
+    "summary": "Get Job"
+   }
+  },
+  "/api/jobs/{job_id}/cancel": {
+   "post": {
+    "description": "Pending: cancelled at once. Running: stops at the next symbol boundary.",
+    "operationId": "cancel_job_api_jobs__job_id__cancel_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "job_id",
+      "required": true,
+      "schema": {
+       "maxLength": 36,
+       "minLength": 1,
+       "title": "Job Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CancelResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     }
+    },
+    "summary": "Cancel Job"
+   }
+  },
+  "/api/logs": {
+   "get": {
+    "description": "Stage timings: ingestion per symbol, analysis stages, PDF export.",
+    "operationId": "logs_api_logs_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "run_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 36,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Run Id"
+      }
+     },
+     {
+      "in": "query",
+      "name": "kind",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "pattern": "^(refresh|analysis|report)$",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Kind"
+      }
+     },
+     {
+      "description": "Số phần tử mỗi trang",
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 10,
+       "description": "Số phần tử mỗi trang",
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "description": "Vị trí bắt đầu",
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "description": "Vị trí bắt đầu",
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "entries",
+      "required": false,
+      "schema": {
+       "default": 200,
+       "maximum": 2000,
+       "minimum": 0,
+       "title": "Entries",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LogsResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Logs"
+   }
+  },
+  "/api/mode": {
+   "get": {
+    "operationId": "get_mode_api_mode_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ModeResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Get Mode"
+   },
+   "post": {
+    "description": "Switch the whole process between the research DB and the SYNTHETIC demo DB.\n\nRefused while any job is pending/running or a writer holds the lease, so no job ever\nwrites into the other database.",
+    "operationId": "switch_mode_api_mode_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ModeRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ModeResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     }
+    },
+    "summary": "Switch Mode"
+   }
+  },
+  "/api/rankings": {
+   "get": {
+    "operationId": "rankings_api_rankings_get",
+    "parameters": [
+     {
+      "description": "Mặc định: lần chạy mới nhất",
+      "in": "query",
+      "name": "run_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Mặc định: lần chạy mới nhất",
+       "title": "Run Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RankingResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     }
+    },
+    "summary": "Rankings"
+   }
+  },
+  "/api/reports": {
+   "get": {
+    "operationId": "reports_api_reports_get",
+    "parameters": [
+     {
+      "description": "Số phần tử mỗi trang",
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "description": "Số phần tử mỗi trang",
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "description": "Vị trí bắt đầu",
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "description": "Vị trí bắt đầu",
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReportsPage"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Reports"
+   }
+  },
+  "/api/reports/stock/{symbol}": {
+   "post": {
+    "operationId": "stock_report_api_reports_stock__symbol__post",
+    "parameters": [
+     {
+      "description": "Mã cổ phiếu",
+      "in": "path",
+      "name": "symbol",
+      "required": true,
+      "schema": {
+       "description": "Mã cổ phiếu",
+       "pattern": "^[A-Za-z][A-Za-z0-9]{2,4}$",
+       "title": "Symbol",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/ReportRequest"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Request"
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobAccepted"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     }
+    },
+    "summary": "Stock Report"
+   }
+  },
+  "/api/reports/summary": {
+   "post": {
+    "operationId": "summary_report_api_reports_summary_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/ReportRequest"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Request"
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobAccepted"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     }
+    },
+    "summary": "Summary Report"
+   }
+  },
+  "/api/reports/{report_id}/download": {
+   "get": {
+    "description": "Only files registered in report_artifacts, resolved inside reports_out (no traversal).",
+    "operationId": "download_api_reports__report_id__download_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "report_id",
+      "required": true,
+      "schema": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "title": "Report Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     }
+    },
+    "summary": "Download"
+   }
+  },
+  "/api/runs": {
+   "get": {
+    "operationId": "list_runs_api_runs_get",
+    "parameters": [
+     {
+      "description": "Số phần tử mỗi trang",
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "description": "Số phần tử mỗi trang",
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "description": "Vị trí bắt đầu",
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "description": "Vị trí bắt đầu",
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RunsPage"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Runs"
+   },
+   "post": {
+    "description": "Analyse 1–30 verified VN30 members at ``as_of_date``; FA peers are the full basket.",
+    "operationId": "create_run_api_runs_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/RunRequest"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Request"
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RunAccepted"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     }
+    },
+    "summary": "Create Run"
+   }
+  },
+  "/api/runs/{run_id}/cancel": {
+   "post": {
+    "operationId": "cancel_run_api_runs__run_id__cancel_post",
+    "parameters": [
+     {
+      "description": "run_id (UUID)",
+      "in": "path",
+      "name": "run_id",
+      "required": true,
+      "schema": {
+       "description": "run_id (UUID)",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "title": "Run Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CancelResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     }
+    },
+    "summary": "Cancel Run"
+   }
+  },
+  "/api/runs/{run_id}/sensitivity": {
+   "get": {
+    "operationId": "sensitivity_api_runs__run_id__sensitivity_get",
+    "parameters": [
+     {
+      "description": "run_id (UUID)",
+      "in": "path",
+      "name": "run_id",
+      "required": true,
+      "schema": {
+       "description": "run_id (UUID)",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "title": "Run Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SensitivityResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     }
+    },
+    "summary": "Sensitivity"
+   }
+  },
+  "/api/runs/{run_id}/status": {
+   "get": {
+    "operationId": "run_status_api_runs__run_id__status_get",
+    "parameters": [
+     {
+      "description": "run_id (UUID)",
+      "in": "path",
+      "name": "run_id",
+      "required": true,
+      "schema": {
+       "description": "run_id (UUID)",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "title": "Run Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RunStatus"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     }
+    },
+    "summary": "Run Status"
+   }
+  },
+  "/api/stocks/{symbol}/analysis": {
+   "get": {
+    "operationId": "stock_analysis_api_stocks__symbol__analysis_get",
+    "parameters": [
+     {
+      "description": "Mã cổ phiếu",
+      "in": "path",
+      "name": "symbol",
+      "required": true,
+      "schema": {
+       "description": "Mã cổ phiếu",
+       "pattern": "^[A-Za-z][A-Za-z0-9]{2,4}$",
+       "title": "Symbol",
+       "type": "string"
+      }
+     },
+     {
+      "description": "Mặc định: lần chạy mới nhất",
+      "in": "query",
+      "name": "run_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Mặc định: lần chạy mới nhất",
+       "title": "Run Id"
+      }
+     },
+     {
+      "description": "Trả đủ danh sách id bản ghi đầu vào (có thể > 100 KB)",
+      "in": "query",
+      "name": "include_ids",
+      "required": false,
+      "schema": {
+       "default": false,
+       "description": "Trả đủ danh sách id bản ghi đầu vào (có thể > 100 KB)",
+       "title": "Include Ids",
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StockAnalysisResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     }
+    },
+    "summary": "Stock Analysis"
+   }
+  },
+  "/api/stocks/{symbol}/financials": {
+   "get": {
+    "description": "Stored statements known at the run's cutoff (newest vintage per period).",
+    "operationId": "stock_financials_api_stocks__symbol__financials_get",
+    "parameters": [
+     {
+      "description": "Mã cổ phiếu",
+      "in": "path",
+      "name": "symbol",
+      "required": true,
+      "schema": {
+       "description": "Mã cổ phiếu",
+       "pattern": "^[A-Za-z][A-Za-z0-9]{2,4}$",
+       "title": "Symbol",
+       "type": "string"
+      }
+     },
+     {
+      "description": "Mặc định: lần chạy mới nhất",
+      "in": "query",
+      "name": "run_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Mặc định: lần chạy mới nhất",
+       "title": "Run Id"
+      }
+     },
+     {
+      "in": "query",
+      "name": "statement",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "pattern": "^(income|balance|cashflow|ratio)$",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Statement"
+      }
+     },
+     {
+      "in": "query",
+      "name": "quarters",
+      "required": false,
+      "schema": {
+       "default": 8,
+       "maximum": 20,
+       "minimum": 1,
+       "title": "Quarters",
+       "type": "integer"
+      }
+     },
+     {
+      "description": "Số phần tử mỗi trang",
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 100,
+       "description": "Số phần tử mỗi trang",
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "description": "Vị trí bắt đầu",
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "description": "Vị trí bắt đầu",
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FinancialsResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     }
+    },
+    "summary": "Stock Financials"
+   }
+  },
+  "/api/stocks/{symbol}/news": {
+   "get": {
+    "description": "Every news item known at the run's cutoff, scored with the run's configuration.",
+    "operationId": "stock_news_api_stocks__symbol__news_get",
+    "parameters": [
+     {
+      "description": "Mã cổ phiếu",
+      "in": "path",
+      "name": "symbol",
+      "required": true,
+      "schema": {
+       "description": "Mã cổ phiếu",
+       "pattern": "^[A-Za-z][A-Za-z0-9]{2,4}$",
+       "title": "Symbol",
+       "type": "string"
+      }
+     },
+     {
+      "description": "Mặc định: lần chạy mới nhất",
+      "in": "query",
+      "name": "run_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Mặc định: lần chạy mới nhất",
+       "title": "Run Id"
+      }
+     },
+     {
+      "description": "Số phần tử mỗi trang",
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "description": "Số phần tử mỗi trang",
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "description": "Vị trí bắt đầu",
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "description": "Vị trí bắt đầu",
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NewsResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     }
+    },
+    "summary": "Stock News"
+   }
+  },
+  "/api/stocks/{symbol}/prices": {
+   "get": {
+    "description": "Stored bars only (no network). ``run_id`` or ``as_of`` limits to what was known then.\n\n``indicators=true`` adds MA/RSI/MACD series computed by the scoring code (ta.py, same\nparameters as config), warmed up on earlier stored bars so the window has no gap.",
+    "operationId": "stock_prices_api_stocks__symbol__prices_get",
+    "parameters": [
+     {
+      "description": "Mã cổ phiếu",
+      "in": "path",
+      "name": "symbol",
+      "required": true,
+      "schema": {
+       "description": "Mã cổ phiếu",
+       "pattern": "^[A-Za-z][A-Za-z0-9]{2,4}$",
+       "title": "Symbol",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "start",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Start"
+      }
+     },
+     {
+      "in": "query",
+      "name": "end",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "End"
+      }
+     },
+     {
+      "in": "query",
+      "name": "as_of",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "As Of"
+      }
+     },
+     {
+      "description": "Mặc định: lần chạy mới nhất",
+      "in": "query",
+      "name": "run_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Mặc định: lần chạy mới nhất",
+       "title": "Run Id"
+      }
+     },
+     {
+      "in": "query",
+      "name": "indicators",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Indicators",
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PriceResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     }
+    },
+    "summary": "Stock Prices"
+   }
+  },
+  "/api/vn30/changes": {
+   "post": {
+    "description": "Import the reviewed VN30 changes file (period, effective date, in/out, notice, verified).",
+    "operationId": "vn30_changes_api_vn30_changes_post",
+    "requestBody": {
+     "content": {
+      "text/csv": {
+       "schema": {
+        "type": "string"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ChangesImportResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "413": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Request Entity Too Large"
+     },
+     "415": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unsupported Media Type"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     }
+    },
+    "summary": "Vn30 Changes"
+   }
+  },
+  "/api/vn30/constituents": {
+   "get": {
+    "operationId": "constituents_api_vn30_constituents_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "date",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date"
+      }
+     },
+     {
+      "in": "query",
+      "name": "include_unverified",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Include Unverified",
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConstituentsResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Constituents"
+   }
+  },
+  "/api/vn30/refresh": {
+   "post": {
+    "description": "Observe today's list from the source and rebuild with data/vn30_changes.csv.",
+    "operationId": "vn30_refresh_api_vn30_refresh_post",
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobAccepted"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     }
+    },
+    "summary": "Vn30 Refresh"
+   }
+  }
+ }
+}

@@ -1,7 +1,7 @@
-version: universe-2.0.0
+version: universe-2.3.0
 index: VN30
 timezone: Asia/Ho_Chi_Minh
-min_symbols: 5
+min_symbols: 1
 max_symbols: 30
 historical_membership_policy: require_dated_snapshot
 selected:
@@ -10,13 +10,13 @@ selected:
 - symbol: BID
   sector: banking
 - symbol: BSR
-  sector: general
+  sector: oil_gas
 - symbol: CTG
   sector: banking
 - symbol: FPT
   sector: technology
 - symbol: GAS
-  sector: general
+  sector: oil_gas
 - symbol: GVR
   sector: general
 - symbol: HDB
@@ -46,7 +46,7 @@ selected:
 - symbol: TCB
   sector: banking
 - symbol: TCX
-  sector: general
+  sector: securities
 - symbol: VCB
   sector: banking
 - symbol: VHM

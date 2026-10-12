@@ -1,28 +1,70 @@
-version: backtest-1.0.0
+version: backtest-2.0.0
+# Score modes. S_full needs a historical news archive with trusted timestamps (none exists),
+# so the walk-forward backtest uses S_ex_news (FA/TA weights rescaled from 45/35, a separate
+# mode, never called the standard formula). NEWS is never backtested.
 default_mode: S_ex_news
 modes:
   S_full: {FA: 0.45, TA: 0.35, NEWS: 0.20}
   S_ex_news: {FA: 0.5625, TA: 0.4375}
+# Ablation (stage 7): FA only / TA only / FA+TA. Reported, never used to change the formula.
+ablations:
+  FA_TA: {FA: 0.5625, TA: 0.4375}
+  FA_only: {FA: 1.0}
+  TA_only: {TA: 1.0}
+# Margin-peak cap (sector_metrics.volatile_margin): both modes are always run; the train
+# periods choose one, the test periods evaluate it without re-choosing.
+cap_modes: ["on", "off"]
 initial_cash_vnd: 1000000000
 top_n: 3
 rebalance: monthly
 execution: next_session_open
+# Forward return of a period: open of the execution session after signal t to the open of
+# the execution session after signal t+1 (what a strategy trading at the open can earn).
+forward_return: open_to_open
 lot_size: 100
 settlement_sessions: 2
+# Costs: configurable brokerage fee each side + 0.1% sale tax + slippage each side.
 buy_fee: 0.0015
 sell_fee: 0.0015
 sell_tax: 0.001
 slippage: 0.001
 max_volume_participation: 0.01
+# Liquidity filter at the signal close: average traded value over this many sessions known
+# at the close must reach data_requirements.min_average_daily_value_vnd.
+liquidity_window: 20
 risk_free_annual: 0.0
 annual_sessions: 252
 seed: 20261009
 random_baseline_runs: 100
 minimum_periods_for_inference: 24
 small_universe_warning_below: 10
-benchmarks: [VN30, VNINDEX, equal_weight_buy_hold, random_top_n]
+# VN30/VNINDEX series are used only if stored and verified; otherwise the benchmark is an
+# equal-weight portfolio of the eligible members built here (labelled as such).
+benchmarks: [VN30, VNINDEX, equal_weight_eligible, random_top_n]
 out_of_sample_fraction: 0.30
+walk_forward_min_train_periods: 12
 missing_historical_membership: refuse_strict_backtest
 missing_historical_news: S_full_unavailable
 missing_verified_adjustments: refuse_backtest
-
+# Real data: only signal days whose VN30 membership is VERIFIED_HISTORY or an exact
+# OBSERVED_SNAPSHOT. Prices are the source's adjusted bars (corporate actions not verified);
+# stated as a limitation.
+real:
+  min_periods: 6
+  price_basis: source_adjusted
+# Mechanism check only (not evidence of performance): SYNTHETIC panel with a known relation.
+synthetic:
+  symbols: 30
+  start: "2023-01-02"
+  years: 3
+  warmup_sessions: 0
+  monthly_alpha: 0.02
+  daily_volatility: 0.015
+  fa_noise: 5.0
+  peak_share: 0.15
+  start_price_vnd: [20000, 80000]
+  volume_shares: 5000000
+  # One illiquid symbol (fails the liquidity filter) and one that joins the basket after
+  # 12 months (never selectable before it is a member).
+  illiquid_volume_shares: 1000
+  late_joiner_after_months: 12

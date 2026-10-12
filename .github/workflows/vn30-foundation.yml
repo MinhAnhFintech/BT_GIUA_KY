@@ -5,6 +5,18 @@ on:
   pull_request:
     paths: ['vn30-investment-system/**', '.github/workflows/vn30-foundation.yml']
 jobs:
+  secrets:
+    # Fails while the leaked key from commit 23855a0 remains in history: rotate the key
+    # and rewrite history, then this job goes green.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml
   test:
     runs-on: ubuntu-latest
     defaults:

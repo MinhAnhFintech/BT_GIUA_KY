@@ -50,6 +50,18 @@ python -m pip install -U --extra-index-url https://vnstocks.com/api/simple 'vnst
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 python -m pip install -e '.[dev]'
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+# frontend/dist is gitignored: build it so http://127.0.0.1:8000 serves the dashboard.
+$npm = Get-Command npm.cmd -ErrorAction SilentlyContinue
+if ($npm) {
+    Push-Location -LiteralPath (Join-Path $projectRoot 'frontend')
+    & $npm.Source ci
+    if ($LASTEXITCODE -eq 0) { & $npm.Source run build }
+    $npmExit = $LASTEXITCODE
+    Pop-Location
+    if ($npmExit -ne 0) { exit $npmExit }
+} else {
+    Write-Host 'Chua co Node.js 20+ (https://nodejs.org). Backend van chay; giao dien can npm de build.'
+}
 if (-not (Test-Path -LiteralPath (Join-Path $projectRoot '.env'))) {
     Copy-Item -LiteralPath (Join-Path $projectRoot '.env.example') -Destination (Join-Path $projectRoot '.env')
 }

@@ -1,36 +1,118 @@
-version: scoring-1.0.0
+version: scoring-2.3.0
 weights: {FA: 0.45, TA: 0.35, NEWS: 0.20}
 score_range: [0, 100]
 missing_policy: exclude_without_reweighting
 disclaimer: Công cụ hỗ trợ phân tích, không phải khuyến nghị đầu tư.
 score_meaning: Điểm không đại diện cho xác suất tăng giá hoặc tỷ suất lợi nhuận dự kiến.
+# Sensitivity analysis (spec E): alternative FA/TA/NEWS weights, reported, never used for
+# the main ranking.
+sensitivity_weights:
+  base_45_35_20: {FA: 0.45, TA: 0.35, NEWS: 0.20}
+  fa_50_30_20: {FA: 0.50, TA: 0.30, NEWS: 0.20}
+  ta_40_40_20: {FA: 0.40, TA: 0.40, NEWS: 0.20}
+  no_news_60_40_0: {FA: 0.60, TA: 0.40, NEWS: 0.0}
+# Rating language (principle 7): tiers are percentiles of the realised S among stocks in
+# the main ranking, never fixed thresholds and never Buy/Sell.
+percentile_tiers:
+  - {min_percentile: 80, label: "Nhóm 20% điểm cao nhất"}
+  - {min_percentile: 60, label: "Trên trung vị (phân vị 60-80)"}
+  - {min_percentile: 40, label: "Quanh trung vị (phân vị 40-60)"}
+  - {min_percentile: 20, label: "Dưới trung vị (phân vị 20-40)"}
+  - {min_percentile: 0, label: "Nhóm 20% điểm thấp nhất"}
 ta:
   ma_windows: [20, 50, 200]
   rsi_window: 14
   macd: {fast: 12, slow: 26, signal: 9}
   volume_windows: [20, 60]
   atr_window: 14
+  # wilder: Wilder smoothing as TA-Lib ATR (cross-checked, scripts/ta_crosscheck.py);
+  # sma: rolling mean of true range (scoring-2.0.0, deviated up to ~43% from TA-Lib).
+  atr_method: wilder
+  # Gap rule (A2): indicators use the stock's own sessions only (no fill/interpolation).
+  # Market sessions missing inside an indicator's window are counted; above
+  # max_gap_fraction of the window the indicator is unavailable, any gap is flagged.
+  max_gap_fraction: 0.10
+  # Liquidity (spec C): average 20-session traded value in VND; reported and flagged
+  # below data_requirements.min_average_daily_value_vnd, not scored.
+  liquidity_window: 20
+  # Trend indicators (MA200, MA20/50, MACD) are correlated, so their combined weight is
+  # capped at 0.45; momentum, volume and volatility carry the rest.
   metrics:
-    price_ma200: {weight: 0.25, lower: -0.20, upper: 0.20, direction: higher}
-    ma20_ma50: {weight: 0.20, lower: -0.10, upper: 0.10, direction: higher}
-    rsi14: {weight: 0.15, lower: 30, upper: 60, direction: higher}
-    macd_histogram_pct: {weight: 0.15, lower: -0.02, upper: 0.02, direction: higher}
-    volume20_volume60: {weight: 0.15, lower: 0.5, upper: 1.5, direction: higher}
-    atr_close: {weight: 0.10, lower: 0.01, upper: 0.06, direction: lower}
+    price_ma200: {weight: 0.20, lower: -0.20, upper: 0.20, direction: higher, min_sessions: 200}
+    ma20_ma50: {weight: 0.15, lower: -0.10, upper: 0.10, direction: higher, min_sessions: 50}
+    macd_histogram_pct: {weight: 0.10, lower: -0.02, upper: 0.02, direction: higher, min_sessions: 100}
+    rsi14: {weight: 0.20, lower: 30, upper: 60, direction: higher, min_sessions: 60}
+    volume20_volume60: {weight: 0.20, lower: 0.5, upper: 1.5, direction: higher, min_sessions: 60}
+    atr_close: {weight: 0.15, lower: 0.01, upper: 0.06, direction: lower, min_sessions: 30}
 news:
-  method: rule_based_v1
+  # NO_NEWS (principle 3): a successful source check with no relevant item in the window
+  # scores neutral_score with flag NO_NEWS; a failed/never-run or stale check is missing.
+  check_max_age_days: 7
+  # v2: whole-word matching; a neutral headline tied to a company event is valid
+  # evidence (scored neutral_score) while unrelated headlines stay ineligible.
+  method: rule_based_v4
+  # v4 (scoring-2.3.0): before any keyword match the title is NFC-normalized, lower-cased and
+  # these abbreviations are expanded as whole words, longest first ("tv hđqt" before "hđqt").
+  # Terms below are written in expanded form only (a config test rejects an abbreviation
+  # used as a term). Only unambiguous corporate abbreviations: "GĐ", "CP", "NH" are not
+  # expanded (giám đốc/giai đoạn, cổ phiếu/cổ phần, ngân hàng/ngắn hạn).
+  abbreviations:
+    tv hđqt: thành viên hội đồng quản trị
+    tv hdqt: thành viên hội đồng quản trị
+    ct hđqt: chủ tịch hội đồng quản trị
+    ct hdqt: chủ tịch hội đồng quản trị
+    pct hđqt: phó chủ tịch hội đồng quản trị
+    hđqt: hội đồng quản trị
+    hdqt: hội đồng quản trị
+    tv bks: thành viên ban kiểm soát
+    bks: ban kiểm soát
+    ptgđ: phó tổng giám đốc
+    ptgd: phó tổng giám đốc
+    tgđ: tổng giám đốc
+    tgd: tổng giám đốc
+    đhđcđ: đại hội đồng cổ đông
+    đhcđ: đại hội đồng cổ đông
+    dhdcd: đại hội đồng cổ đông
+    hđtv: hội đồng thành viên
+    ktt: kế toán trưởng
+    bctc: báo cáo tài chính
+    kqkd: kết quả kinh doanh
+    lnst: lợi nhuận sau thuế
+    lntt: lợi nhuận trước thuế
   half_life_days: 14
   similarity_threshold: 0.90
   neutral_score: 50
   sentiment_scale: 50
   minimum_confidence: 0.50
-  positive_terms: [tăng trưởng, vượt kế hoạch, tăng lợi nhuận, chia cổ tức]
-  negative_terms: [thua lỗ, xử phạt, khởi tố, giảm lợi nhuận]
+  keyword_confidence: 0.50
+  event_neutral_confidence: 0.50
+  positive_terms: [tăng trưởng, vượt kế hoạch, tăng lợi nhuận, lợi nhuận tăng, doanh thu tăng,
+    chia cổ tức, kỷ lục, báo lãi, lãi lớn, đăng ký mua, trúng thầu, khởi công, hoàn tất,
+    nâng hạng, mở rộng]
+  negative_terms: [thua lỗ, báo lỗ, lỗ, xử phạt, bị phạt, khởi tố, giảm lợi nhuận,
+    lợi nhuận giảm, doanh thu giảm, đăng ký bán, đình chỉ, cảnh báo, kiểm soát đặc biệt,
+    hủy niêm yết, chậm nộp]
   events:
-    earnings: {impact: 1.0, terms: [lợi nhuận, doanh thu, kết quả kinh doanh]}
+    earnings: {impact: 1.0, terms: [lợi nhuận, doanh thu, kết quả kinh doanh, báo cáo tài chính, báo lãi, lỗ]}
     dividend: {impact: 0.6, terms: [cổ tức]}
-    legal: {impact: 1.0, terms: [xử phạt, khởi tố, pháp lý]}
-    leadership: {impact: 0.5, terms: [bổ nhiệm, từ nhiệm]}
-    merger: {impact: 0.8, terms: [sáp nhập, mua lại]}
+    legal: {impact: 1.0, terms: [xử phạt, bị phạt, khởi tố, pháp lý, đình chỉ, kiểm soát đặc biệt]}
+    # v3 (scoring-2.2.0): senior personnel = a personnel change AND a board/CEO role in the
+    # same title ("kèm Nghị quyết HĐQT" alone names the issuer, not the role, so bare "hđqt"
+    # is not a role term). Generic "thay đổi nhân sự" titles stay unclassified.
+    senior_personnel:
+      impact: 0.6
+      terms: [thay đổi nhân sự, bổ nhiệm, bổ nhiệm lại, miễn nhiệm, từ nhiệm, bầu, bầu bổ sung,
+        luân chuyển nhân sự]
+      requires_any: [tổng giám đốc, chủ tịch, thành viên hội đồng quản trị, nhân sự cấp cao]
+    leadership: {impact: 0.5, terms: [bổ nhiệm, từ nhiệm, miễn nhiệm]}
+    # Company transactions with related parties (not insider share trades: "người có liên
+    # quan đến người nội bộ" stays insider via "giao dịch cổ phiếu").
+    related_party: {impact: 0.5, terms: [bên có liên quan, bên liên quan, là người có liên quan]}
+    merger: {impact: 0.8, terms: [sáp nhập, mua lại, góp vốn, thoái vốn]}
+    insider: {impact: 0.6, terms: [đăng ký mua, đăng ký bán, giao dịch cổ phiếu, cổ đông lớn]}
+    capital: {impact: 0.6, terms: [phát hành, tăng vốn, trái phiếu, cổ phiếu quỹ]}
+    operations: {impact: 0.5, terms: [dự án, khởi công, hợp đồng, trúng thầu, nhà máy, mở rộng]}
+    governance: {impact: 0.3, terms: [nghị quyết, đại hội đồng cổ đông, hội đồng quản trị,
+      báo cáo quản trị]}
     other: {impact: 0.3, terms: []}
 

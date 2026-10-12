@@ -1,9 +1,33 @@
 {
   "name": "vn30-investment-dashboard",
   "private": true,
-  "version": "1.0.0",
+  "version": "4.0.0",
   "type": "module",
-  "scripts": {"dev": "vite --host 127.0.0.1", "build": "tsc --noEmit && vite build", "preview": "vite preview --host 127.0.0.1"},
-  "dependencies": {"react": "^18.3.1", "react-dom": "^18.3.1"},
-  "devDependencies": {"@types/react": "^18.3.12", "@types/react-dom": "^18.3.1", "typescript": "^5.7.2", "vite": "^6.0.5"}
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "gen:api": "openapi-typescript openapi.json -o src/api/schema.d.ts",
+    "check:api": "node tools/check-api-types.mjs",
+    "check:text": "node tools/check-ui-text.mjs",
+    "typecheck": "tsc --noEmit",
+    "notice": "node tools/gen-notice.mjs",
+    "build": "npm run check:api && npm run check:text && npm run notice && tsc --noEmit && vite build",
+    "e2e": "playwright test",
+    "preview": "vite preview --host 127.0.0.1"
+  },
+  "dependencies": {
+    "@fontsource/be-vietnam-pro": "5.1.1",
+    "lightweight-charts": "5.0.8",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.10.1",
+    "@playwright/test": "1.55.1",
+    "@types/react": "18.3.31",
+    "@types/react-dom": "18.3.7",
+    "@vitejs/plugin-react": "4.3.4",
+    "openapi-typescript": "7.6.1",
+    "typescript": "5.9.3",
+    "vite": "6.4.4"
+  }
 }

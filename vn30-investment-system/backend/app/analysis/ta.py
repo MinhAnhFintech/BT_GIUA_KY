@@ -54,14 +54,35 @@ def compute_macd(
     return macd_line, signal_line, histogram
 
 
-def compute_atr(high: pd.Series, low: pd.Series, close: pd.Series, window: int = 14) -> pd.Series:
-    """Average True Range."""
+def compute_atr(
+    high: pd.Series,
+    low: pd.Series,
+    close: pd.Series,
+    window: int = 14,
+    method: str = "wilder",
+) -> pd.Series:
+    """Average True Range.
+
+    ``wilder`` (Wilder 1978, as TA-Lib): seed with the mean of the first ``window`` true
+    ranges, then ATR_t = (ATR_{t-1}·(n−1) + TR_t) / n. ``sma``: rolling mean of TR. The
+    first bar has no previous close, so its true range is undefined under both methods.
+    """
     prev_close = close.shift(1)
     tr1 = high - low
     tr2 = (high - prev_close).abs()
     tr3 = (low - prev_close).abs()
-    true_range = pd.concat([tr1, tr2, tr3], axis=1).max(axis=1)
-    return true_range.rolling(window=window, min_periods=window).mean()
+    true_range = pd.concat([tr1, tr2, tr3], axis=1).max(axis=1).where(prev_close.notna())
+    if method == "sma":
+        return true_range.rolling(window=window, min_periods=window).mean()
+    if method != "wilder":
+        raise ValueError(f"Unknown ATR method: {method}")
+    values = true_range.to_numpy(dtype=float)
+    atr = np.full(len(values), np.nan)
+    if len(values) > window:
+        atr[window] = values[1 : window + 1].mean()
+        for i in range(window + 1, len(values)):
+            atr[i] = (atr[i - 1] * (window - 1) + values[i]) / window
+    return pd.Series(atr, index=close.index)
 
 
 def normalize_metric(value: float, rule: MetricRule) -> float:
@@ -137,35 +158,54 @@ def compute_ta_indicators(df: pd.DataFrame, config: dict[str, Any]) -> dict[str,
         indicators["volume20_volume60"] = vol20 / vol60
 
     # ATR / Close (volatility)
-    atr = compute_atr(high, low, close, config["atr_window"])
+    atr = compute_atr(high, low, close, config["atr_window"], config.get("atr_method", "wilder"))
     if close.iloc[-1] > 0 and not np.isnan(atr.iloc[-1]):
         indicators["atr_close"] = atr.iloc[-1] / close.iloc[-1]
 
     return indicators
 
 
-def score_ta(df: pd.DataFrame, config: dict[str, Any]) -> TAResult:
-    """Compute TA score from OHLCV data.
+def window_gaps(own_dates: list, calendar: list, sessions: int) -> int:
+    """Market sessions missing between the first and last of the stock's last ``sessions``."""
+    window = sorted(own_dates)[-sessions:]
+    if not window:
+        return 0
+    own = set(window)
+    return sum(1 for d in calendar if window[0] <= d <= window[-1] and d not in own)
 
-    Args:
-        df: Price history DataFrame.
-        config: Full scoring config dict.
 
-    Returns:
-        TAResult with score, status, reasons, and breakdown.
+def score_ta(
+    df: pd.DataFrame,
+    config: dict[str, Any],
+    calendar: list | None = None,
+    min_traded_value_vnd: float | None = None,
+    price_unit_multiplier: float = 1000,
+) -> TAResult:
+    """Compute TA score from OHLCV data (the stock's own sessions, never filled).
+
+    Each indicator needs ``min_sessions`` own sessions. With a market ``calendar`` (dates
+    any stock traded), sessions missing inside an indicator's window are counted: more
+    than ``max_gap_fraction`` of the window makes it unavailable, any gap is flagged
+    (BSR/MCH exchange transfers). Without a calendar the gap rule is reported as unchecked.
     """
     ta_config = config["ta"]
     metrics_config = ta_config["metrics"]
     reasons: list[str] = []
     breakdown: dict[str, Any] = {}
-
-    if df is None or len(df) < 200:
+    flags: list[str] = []
+    sessions = 0 if df is None else len(df)
+    if df is None or sessions < 2:
         return TAResult(
             score=None,
             status="INSUFFICIENT_DATA",
-            reasons=[f"Need ≥200 sessions, got {len(df) if df is not None else 0}"],
-            breakdown={},
+            reasons=[f"Not enough price sessions ({sessions})"],
+            breakdown={"_summary": {"sessions": sessions, "flags": flags}},
         )
+    own_dates = list(pd.to_datetime(df["time"]).dt.date) if "time" in df else []
+    if calendar is None or not own_dates:
+        flags.append("TA_GAP_RULE_UNCHECKED")
+        calendar = None
+    calendar = sorted(pd.to_datetime(pd.Series(calendar)).dt.date) if calendar else None
 
     try:
         indicators = compute_ta_indicators(df, ta_config)
@@ -183,18 +223,32 @@ def score_ta(df: pd.DataFrame, config: dict[str, Any]) -> TAResult:
     available_metrics = 0
     missing_metrics: list[str] = []
 
+    max_gap = ta_config.get("max_gap_fraction", 0.10)
     for metric_name, rule_dict in metrics_config.items():
         rule = MetricRule.model_validate(rule_dict)
         raw_value = indicators.get(metric_name)
+        needed = rule.min_sessions or 1
+        gaps = window_gaps(own_dates, calendar, needed) if calendar else None
+        reason = None
+        if sessions < needed:
+            reason = f"Need {needed} sessions, have {sessions}"
+        elif gaps is not None and gaps > max_gap * needed:
+            reason = f"{gaps} market sessions missing in the {needed}-session window"
+        elif raw_value is None or not np.isfinite(raw_value):
+            reason = "Indicator not available"
+        if gaps:
+            flags.append(f"TA_GAP_IN_WINDOW:{metric_name}:{gaps}")
 
-        if raw_value is None or not np.isfinite(raw_value):
+        if reason is not None:
             missing_metrics.append(metric_name)
             breakdown[metric_name] = {
                 "raw": None,
                 "score": None,
                 "weight": rule.weight,
                 "status": "N/A",
-                "reason": "Indicator not available",
+                "reason": reason,
+                "min_sessions": needed,
+                "gap_sessions": gaps,
             }
             continue
 
@@ -218,18 +272,36 @@ def score_ta(df: pd.DataFrame, config: dict[str, Any]) -> TAResult:
             "score": normalized,
             "weight": rule.weight,
             "weighted_contribution": round(normalized * rule.weight, 4),
+            "min_sessions": needed,
+            "gap_sessions": gaps,
+            "session": own_dates[-1].isoformat() if own_dates else None,
         }
 
     if missing_metrics:
         reasons.append(f"Missing TA metrics: {', '.join(missing_metrics)}")
+
+    window = ta_config.get("liquidity_window", 20)
+    tail = df.tail(window)
+    liquidity = (
+        float((tail.close.astype(float) * price_unit_multiplier * tail.volume.astype(float)).mean())
+        if len(tail) == window
+        else None
+    )
+    if liquidity is None:
+        flags.append("LIQUIDITY_UNKNOWN")
+    elif min_traded_value_vnd is not None and liquidity < min_traded_value_vnd:
+        flags.append("LOW_LIQUIDITY")
 
     # Determine status based on available data
     if available_metrics == 0:
         return TAResult(
             score=None,
             status="INSUFFICIENT_DATA",
-            reasons=["No TA metrics could be computed"],
-            breakdown=breakdown,
+            reasons=["No TA metrics could be computed", *reasons],
+            breakdown={
+                **breakdown,
+                "_summary": {"sessions": sessions, "flags": flags, "liquidity_vnd": liquidity},
+            },
         )
 
     if total_weight < 0.99:
@@ -252,6 +324,10 @@ def score_ta(df: pd.DataFrame, config: dict[str, Any]) -> TAResult:
         "available_metrics": available_metrics,
         "total_metrics": len(metrics_config),
         "final_score": round(score, 4) if score is not None else None,
+        "sessions": sessions,
+        "last_session": own_dates[-1].isoformat() if own_dates else None,
+        "liquidity_vnd": round(liquidity) if liquidity is not None else None,
+        "flags": flags,
     }
 
     return TAResult(

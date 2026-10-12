@@ -123,14 +123,21 @@ def validate_prices(df: pd.DataFrame, symbol: str, settings=None) -> list[DataQu
 def validate_fundamentals(df: pd.DataFrame, symbol: str, settings=None) -> list[DataQualityIssue]:
     if df.empty:
         return []
-    return [
-        _issue(
-            symbol,
-            None,
-            "FA_UNIT_UNVERIFIED",
-            "Financial monetary/ratio units need source metadata verification "
-            "before comparing periods",
-        ),
+    unverified = int(df["unit"].eq("SOURCE_NATIVE_UNVERIFIED").sum()) if "unit" in df else len(df)
+    unit_issues = (
+        [
+            _issue(
+                symbol,
+                None,
+                "FA_UNIT_UNVERIFIED",
+                f"{unverified} dòng chưa có đơn vị đã xác minh trong config; "
+                "không dùng để so sánh hay chấm điểm",
+            )
+        ]
+        if unverified
+        else []
+    )
+    return unit_issues + [
         _issue(
             symbol,
             None,

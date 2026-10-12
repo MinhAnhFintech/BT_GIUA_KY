@@ -1,0 +1,15 @@
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    # API key stays on the host in .env (gitignored); never baked into the image.
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      # SQLite cache, selection and PDFs survive container restarts.
+      - ./data:/app/data
+      - ./reports_out:/app/reports_out
+      - ./config:/app/config:ro
+    restart: unless-stopped

@@ -1,0 +1,16 @@
+#!/bin/sh
+# Block commits that contain secrets. Enabled with: git config core.hooksPath .githooks
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks protect --staged --redact --config .gitleaks.toml || {
+    echo "gitleaks: possible secret staged. Commit blocked." >&2
+    exit 1
+  }
+else
+  echo "gitleaks not installed; using fallback scanner (install: winget install Gitleaks.Gitleaks)" >&2
+fi
+PY="$HOME/.venv/Scripts/python.exe"
+[ -x "$PY" ] || PY="$(command -v python3 || command -v python)"
+"$PY" vn30-investment-system/scripts/secret_scan.py || {
+  echo "secret_scan: possible secret staged. Commit blocked." >&2
+  exit 1
+}

@@ -151,6 +151,45 @@ def test_financial_revisions_preserved_and_filtered_by_availability(engine) -> N
         assert len(session.scalars(select(FundamentalValue)).all()) == 2
 
 
+def test_store_filters_financial_revision_by_availability(engine, monkeypatch) -> None:
+    """An already-published quarter can have a restatement first available later."""
+    from backend.app.data import store
+
+    monkeypatch.setattr(store, "engine", engine)
+    first = datetime(2026, 8, 14, tzinfo=UTC)
+    later = datetime(2026, 11, 1, tzinfo=UTC)
+    with Session(engine) as session:
+        session.add(Stock(symbol="TEST", sector="technology"))
+        session.commit()
+        for revision, value, available in [("initial", 100, first), ("restated", 999, later)]:
+            session.add(
+                FundamentalValue(
+                    symbol="TEST",
+                    source="SYNTHETIC_TEST_ONLY",
+                    source_url="https://example.invalid",
+                    fetched_at=available,
+                    as_of_date=date(2026, 6, 30),
+                    payload_sha256="0" * 64,
+                    period_end=date(2026, 6, 30),
+                    period_type="quarter",
+                    metric="revenue",
+                    value=value,
+                    unit="VND",
+                    original_unit="VND",
+                    published_at=first,
+                    available_at=available,
+                    publication_inferred=False,
+                    vintage_verified=True,
+                    revision=revision,
+                )
+            )
+        session.commit()
+    before = store.get_fundamentals("TEST", known_at=NOW)
+    assert before.value.tolist() == [100]
+    after = store.get_fundamentals("TEST", known_at=later)
+    assert after.value.tolist() == [999]  # Latest revision known by this cutoff.
+
+
 def test_negative_prices_are_rejected(engine) -> None:
     with Session(engine) as session:
         session.add(Stock(symbol="TEST", sector="technology"))

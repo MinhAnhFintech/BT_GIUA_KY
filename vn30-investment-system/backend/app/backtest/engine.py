@@ -12,6 +12,16 @@ from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 
+def runtime_versions():
+    import platform
+    from importlib.metadata import version
+
+    return {
+        "python": platform.python_version(),
+        **{name: version(name) for name in ("numpy", "pandas", "SQLAlchemy")},
+    }
+
+
 def _metrics(equity, trades, initial_cash, annual_sessions, risk_free_annual):
     values = [float(initial_cash)] + [row["equity"] for row in equity]
     returns = [b / a - 1 for a, b in zip(values, values[1:], strict=False)]
@@ -337,12 +347,21 @@ def _latest(records, key):
 
 
 def _point_in_time_score(
-    symbol, sector, day, bars, fundamentals, news, settings, weights, news_associations=None
+    symbol,
+    sector,
+    day,
+    bars,
+    fundamentals,
+    news,
+    settings,
+    weights,
+    news_associations=None,
+    prepare_group=False,
 ):
     """Replay verified records known at this close, without current analysis results."""
     import pandas as pd
 
-    from backend.app.analysis.fa import score_fa
+    from backend.app.analysis.fa import compute_fa_inputs, score_fa_group
     from backend.app.analysis.news import score_news
     from backend.app.analysis.service import _statements
     from backend.app.analysis.ta import score_ta
@@ -357,6 +376,8 @@ def _point_in_time_score(
             and b.available_at <= cutoff
             and b.adjustment_verified
             and b.price_unit == "VND"
+            and b.adjusted_close is not None
+            and float(b.adjusted_close) > 0
         ],
         lambda b: b.as_of_date,
     )
@@ -365,7 +386,7 @@ def _point_in_time_score(
     if len(px) < minimum:
         return None, f"{symbol}: chỉ có {len(px)}/{minimum} phiên giá vintage đã xác minh"
     frame = pd.DataFrame([_bar_dict(b) for b in px])
-    ratios = pd.Series([float(b.adjusted_close or b.close) / float(b.close) for b in px])
+    ratios = pd.Series([float(b.adjusted_close) / float(b.close) for b in px])
     for column in ("open", "high", "low", "close"):
         frame[column] = frame[column] * ratios
     ta = score_ta(frame, settings.scoring)
@@ -403,15 +424,19 @@ def _point_in_time_score(
         ]
     )
     statements = _statements(fframe)
-    fa = score_fa(
-        statements["income"],
-        statements["balance"],
-        statements["cashflow"],
-        statements["ratio"],
-        sector,
-        settings.sector_metrics,
-        settings.data_requirements,
+
+    def price_at(at):
+        eligible = [b for b in px if b.as_of_date <= at and b.available_at <= _close_at(at)]
+        return float(eligible[-1].close) if eligible else None
+
+    fa_config = {
+        **settings.sector_metrics,
+        "volatile_margin": {**settings.sector_metrics.get("volatile_margin", {}), "enabled": True},
+    }
+    fa_inputs = compute_fa_inputs(
+        statements, sector, fa_config, settings.data_requirements, day, price_at
     )
+    fa = score_fa_group({symbol: fa_inputs}, {symbol: sector}, fa_config, day)[symbol]
     components = {"FA": fa.score, "TA": ta.score}
     relevant = []
     if "NEWS" in weights:
@@ -444,10 +469,21 @@ def _point_in_time_score(
         if ns.breakdown.get("items_eligible", 0) < settings.data_requirements["min_news"]:
             return None, f"{symbol}: thiếu tin hợp lệ sau phân loại/dedup tại {day}"
         components["NEWS"] = ns.score
-    if any(components.get(component) is None for component in weights):
-        missing = [name for name in weights if components.get(name) is None]
+    missing = [
+        name
+        for name in weights
+        if components.get(name) is None and not (prepare_group and name == "FA")
+    ]
+    if missing:
         return None, f"{symbol}: không đủ metric {', '.join(missing)} tại {day}"
-    score = sum(components[component] * weight for component, weight in weights.items())
+    score = (
+        sum(components[component] * weight for component, weight in weights.items())
+        if not prepare_group
+        else None
+    )
+    summary = fa.breakdown.get("_summary", {})
+    n = settings.backtest["liquidity_window"]
+    recent = px[-n:]
     return dict(
         symbol=symbol,
         score=score,
@@ -456,10 +492,21 @@ def _point_in_time_score(
         fundamental_ids=[f.id for f in fs],
         news_ids=[n.id for n in relevant],
         known_at=cutoff.isoformat(),
+        FA_on=fa.score,
+        FA_off=summary.get("score_before_margin_cap", fa.score),
+        TA=ta.score,
+        status="COMPLETE",
+        liquidity_sessions=len(recent),
+        average_daily_value_vnd=(
+            sum(float(b.close) * float(b.volume) for b in recent) / len(recent)
+            if recent and all(b.volume is not None for b in recent)
+            else None
+        ),
+        **({"_fa_inputs": fa_inputs, "_sector": sector} if prepare_group else {}),
     ), None
 
 
-def run_backtest(request: dict, settings) -> dict:
+def run_backtest(request: dict, settings, control=None) -> dict:
     """Persist every audit and replay only complete, verified historical inputs."""
     from sqlalchemy import select
     from sqlalchemy.orm import Session
@@ -475,8 +522,48 @@ def run_backtest(request: dict, settings) -> dict:
         TradingSession,
         UniverseMember,
         UniverseSnapshot,
+        Vn30Constituent,
+        Vn30Coverage,
+        Vn30Observation,
     )
     from backend.app.db.session import initialize_database
+    from backend.app.jobs.control import NullControl
+
+    control = control or NullControl()
+    # Bind all reads/writes to the job's DB. A demo job must never save a
+    # BacktestRun in VN30_DB_PATH (the separate real database).
+    engine = getattr(control, "engine", None)
+    if engine is None:
+        from backend.app.core import mode as data_mode
+
+        engine = (
+            initialize_database(data_mode.demo_db_path())
+            if data_mode.current() == data_mode.DEMO
+            else initialize_database()
+        )
+    if request.get("dataset", "real") == "synthetic":
+        from backend.app.backtest.synthetic import run_synthetic
+
+        result = run_synthetic(settings, request, control)
+        run_id = str(uuid4())
+        result["backtest_run_id"] = run_id
+        with Session(engine) as session:
+            session.add(
+                BacktestRun(
+                    id=run_id,
+                    created_at=datetime.now(UTC),
+                    mode="SYNTHETIC",
+                    seed=result["seed"],
+                    config_hash=result["config_hash"],
+                    data_hash=result["data_hash"],
+                    config_snapshot=result["config_snapshot"],
+                    input_record_ids=result["input_record_ids"],
+                    results=result,
+                    limitations=result["limitations"],
+                )
+            )
+            session.commit()
+        return result
 
     config = dict(settings.backtest)
     mode = request.get("mode") or config["default_mode"]
@@ -499,11 +586,17 @@ def run_backtest(request: dict, settings) -> dict:
         "sell_fee",
         "sell_tax",
         "slippage",
+        "dataset",
+        "relation",
     }
     if set(request) - allowed:
         raise ValueError(
             "Unsupported backtest parameters: " + ", ".join(sorted(set(request) - allowed))
         )
+    if request.get("dataset", "real") != "real":
+        raise ValueError("Unknown dataset")
+    if "relation" in request:
+        raise ValueError("Relation is only available for SYNTHETIC data")
     for key in ("top_n", "rebalance", "buy_fee", "sell_fee", "sell_tax", "slippage"):
         if request.get(key) is not None:
             config[key] = request[key]
@@ -531,8 +624,36 @@ def run_backtest(request: dict, settings) -> dict:
     source = settings.sources.get("provider_source", "VCI")
     source = source if source.startswith("vnstock/") else "vnstock/" + source.upper()
     reasons, replay, signals = [], [], {}
-    engine = initialize_database()
     with Session(engine) as session:
+        observations = session.scalars(select(Vn30Observation)).all()
+        constituents = session.scalars(select(Vn30Constituent)).all()
+        cov = session.scalar(select(Vn30Coverage).order_by(Vn30Coverage.id.desc()).limit(1))
+        snapshots = session.scalars(
+            select(UniverseSnapshot).where(
+                UniverseSnapshot.index_name == "VN30",
+                UniverseSnapshot.verified.is_(True),
+                UniverseSnapshot.effective_from <= end,
+            )
+        ).all()
+        members = session.scalars(
+            select(UniverseMember).where(UniverseMember.snapshot_id.in_([u.id for u in snapshots]))
+        ).all()
+        # Legacy verified flags are retained in the audit only, never used as
+        # proof of a dated CSV history or as an eligibility fallback.
+        historical_symbols = set()
+        historical_symbols.update(
+            c.symbol
+            for c in constituents
+            if c.verified
+            and c.effective_from <= end
+            and (c.effective_to is None or c.effective_to >= start)
+        )
+        for observed in observations:
+            if start <= observed.observed_on <= end:
+                historical_symbols.update(observed.symbols)
+        # Never restrict historical replay to today's survivors. Missing prices
+        # of a former constituent cause a refusal, rather than dropping the name.
+        symbols = sorted(set(symbols) | historical_symbols)
         bars = session.scalars(
             select(PriceBar).where(
                 PriceBar.symbol.in_(symbols),
@@ -602,6 +723,27 @@ def run_backtest(request: dict, settings) -> dict:
             ).all()
         )
         fallback_sectors = {s.symbol: s.sector for s in settings.universe.selected}
+        # Release BEGIN IMMEDIATE before any job progress write. Detached records
+        # form an immutable input batch; no DB query occurs inside scoring loops.
+        session.expunge_all()
+        session.commit()
+
+        def current_members(day):
+            seen = next((o for o in observations if o.observed_on == day), None)
+            if seen is not None:
+                return set(seen.symbols), "OBSERVED_SNAPSHOT"
+            if cov and cov.verified_from and cov.verified_from <= day <= cov.verified_to:
+                eligible = {
+                    c.symbol
+                    for c in constituents
+                    if c.verified
+                    and c.effective_from <= day
+                    and (c.effective_to is None or day <= c.effective_to)
+                }
+                if eligible:
+                    return eligible, "VERIFIED_HISTORY"
+            return None
+
         input_ids = dict(
             price_bars=sorted(b.id for b in bars),
             fundamental_values=sorted(f.id for f in fundamentals),
@@ -610,13 +752,22 @@ def run_backtest(request: dict, settings) -> dict:
             universe_snapshots=sorted(u.id for u in snapshots),
             corporate_actions=sorted(a.id for a in actions),
             trading_sessions=[f"{c.exchange}:{c.session_date}" for c in calendar],
+            vn30_observations=sorted(o.id for o in observations),
+            vn30_constituents=sorted(c.id for c in constituents),
+            vn30_coverage=cov.id if cov else None,
         )
         days = [c.session_date for c in calendar]
         for symbol in symbols:
             subset = [b for b in bars if b.symbol == symbol and b.as_of_date >= start]
             if not subset:
                 reasons.append(f"{symbol}: thiếu lịch sử giá {source} trong kỳ yêu cầu")
-            elif any(not b.adjustment_verified or b.price_unit != "VND" for b in subset):
+            elif any(
+                not b.adjustment_verified
+                or b.price_unit != "VND"
+                or b.adjusted_close is None
+                or float(b.adjusted_close) <= 0
+                for b in subset
+            ):
                 reasons.append(f"{symbol}: chưa xác minh giá VND điều chỉnh/corporate actions")
             if not any(
                 f.symbol == symbol and f.vintage_verified and not f.publication_inferred
@@ -627,13 +778,12 @@ def run_backtest(request: dict, settings) -> dict:
             reasons.append("Thiếu lịch phiên HOSE chính thức để kiểm tra phiên và T+2")
         elif any(b.as_of_date >= start and b.as_of_date not in days for b in bars):
             reasons.append("Giá có ngày ngoài lịch phiên HOSE đã nhập")
-        if not snapshots:
+        has_membership = current_members(start) is not None
+        if not has_membership:
             reasons.append("Thiếu thành phần VN30 lịch sử đã xác minh")
         if any(not a.verified for a in actions):
             reasons.append("Corporate action trong kỳ chưa xác minh")
-        if mode == "S_full" and not any(
-            n.timestamp_verified and set(n.symbols) & set(symbols) for n in news
-        ):
+        if mode == "S_full":
             reasons.append("S_full không khả dụng: thiếu tin lịch sử với timestamp đã xác minh")
         if not reasons:
             selected_bars = _latest(
@@ -664,47 +814,93 @@ def run_backtest(request: dict, settings) -> dict:
                 for day, next_day in zip(days, days[1:], strict=False)
                 if period(day) != period(next_day) and day != days[0]
             ]
-            for day in signal_days:
-                eligible_snapshot = [
-                    u
-                    for u in snapshots
-                    if u.effective_from <= day
-                    and (u.effective_to is None or day <= u.effective_to)
-                    and u.announced_at <= _close_at(day)
-                ]
-                if not eligible_snapshot:
+            bars_by_symbol, fa_by_symbol = defaultdict(list), defaultdict(list)
+            for bar in bars:
+                bars_by_symbol[bar.symbol].append(bar)
+            for value in fundamentals:
+                fa_by_symbol[value.symbol].append(value)
+            for step, day in enumerate(signal_days):
+                control.checkpoint(step, len(signal_days) + 1, "point_in_time_scores")
+                snapshot_id = None
+                observed = current_members(day)
+                if observed is not None:
+                    eligible, basis = observed
+                else:
                     reasons.append(f"{day}: thiếu thành phần VN30 point-in-time")
                     continue
-                snapshot = max(eligible_snapshot, key=lambda u: (u.effective_from, u.announced_at))
-                eligible = {m.symbol for m in members if m.snapshot_id == snapshot.id}
                 scored = []
                 for symbol in symbols:
                     if symbol not in eligible:
                         continue
                     sector = fallback_sectors.get(symbol, sectors.get(symbol))
-                    if sector not in settings.sector_metrics["sectors"]:
+                    if sector not in settings.sector_metrics["sector_sets"]:
                         reasons.append(f"{symbol}: thiếu cấu hình ngành tại {day}")
                         continue
                     score, reason = _point_in_time_score(
                         symbol,
                         sector,
                         day,
-                        bars,
-                        fundamentals,
+                        bars_by_symbol[symbol],
+                        fa_by_symbol[symbol],
                         news,
                         settings,
                         config["modes"][mode],
                         associations,
+                        prepare_group=True,
                     )
                     if reason:
                         reasons.append(reason)
+                    elif (
+                        score["liquidity_sessions"] < config["liquidity_window"]
+                        or score["average_daily_value_vnd"] is None
+                        or score["average_daily_value_vnd"]
+                        < settings.data_requirements["min_average_daily_value_vnd"]
+                    ):
+                        continue
                     else:
                         scored.append(score)
+                from backend.app.analysis.fa import score_fa_group
+
+                fa_config = {
+                    **settings.sector_metrics,
+                    "volatile_margin": {
+                        **settings.sector_metrics.get("volatile_margin", {}),
+                        "enabled": True,
+                    },
+                }
+                grouped_fa = score_fa_group(
+                    {r["symbol"]: r.pop("_fa_inputs") for r in scored},
+                    {r["symbol"]: r.pop("_sector") for r in scored},
+                    fa_config,
+                    day,
+                )
+                complete = []
+                for row in scored:
+                    fa = grouped_fa[row["symbol"]]
+                    if fa.score is None:
+                        reasons.append(
+                            f"{row['symbol']}: FA không đủ tại {day}: " + "; ".join(fa.reasons)
+                        )
+                        continue
+                    row["FA_on"] = row["components"]["FA"] = fa.score
+                    row["FA_off"] = fa.breakdown["_summary"]["score_before_margin_cap"]
+                    row["score"] = sum(
+                        row["components"][k] * w for k, w in config["modes"][mode].items()
+                    )
+                    complete.append(row)
+                scored = complete
                 if len(scored) < config["top_n"]:
                     reasons.append(f"{day}: không đủ {config['top_n']} mã hợp lệ để chọn Top N")
                 ranked = sorted(scored, key=lambda row: (-row["score"], row["symbol"]))
                 signals[day.isoformat()] = [row["symbol"] for row in ranked[: config["top_n"]]]
-                replay.append(dict(date=day.isoformat(), snapshot_id=snapshot.id, ranking=ranked))
+                replay.append(
+                    dict(
+                        date=day.isoformat(),
+                        snapshot_id=snapshot_id,
+                        membership_basis=basis,
+                        ranking=ranked,
+                    )
+                )
 
         def fingerprint(record):
             return {
@@ -712,6 +908,7 @@ def run_backtest(request: dict, settings) -> dict:
             }
 
         data_identity = dict(
+            sectors=sectors,
             inputs=input_ids,
             prices=[fingerprint(b) for b in sorted(bars, key=lambda b: b.id)],
             financials=[fingerprint(f) for f in sorted(fundamentals, key=lambda f: f.id)],
@@ -723,6 +920,9 @@ def run_backtest(request: dict, settings) -> dict:
             membership=[
                 fingerprint(m) for m in sorted(members, key=lambda m: (m.snapshot_id, m.symbol))
             ],
+            observations=[fingerprint(o) for o in sorted(observations, key=lambda o: o.id)],
+            constituents=[fingerprint(c) for c in sorted(constituents, key=lambda c: c.id)],
+            coverage=fingerprint(cov) if cov else None,
         )
         data_hash = hashlib.sha256(
             json.dumps(data_identity, sort_keys=True, default=str).encode()
@@ -747,6 +947,7 @@ def run_backtest(request: dict, settings) -> dict:
             config_hash=config_hash,
             data_hash=data_hash,
             seed=config["seed"],
+            runtime_versions=runtime_versions(),
             config_snapshot=snapshot_config,
             input_record_ids=input_ids,
             signal_replay=replay,
@@ -811,11 +1012,67 @@ def run_backtest(request: dict, settings) -> dict:
                         result["benchmarks"][name] = dict(
                             status="UNAVAILABLE", reason="Chưa nhập giá chỉ số lịch sử đã xác minh"
                         )
-                result["limitations"].append(
-                    "Replay dùng trọng số cố định; chưa thực hiện tối ưu walk-forward "
-                    "hoặc kiểm định "
-                    "IC/tertiles/sensitivity. Không diễn giải kết quả là bằng chứng thống kê."
+                from backend.app.backtest.walk_forward import evaluate
+
+                price_index = {(b.symbol, b.as_of_date): b for b in selected_bars}
+                panel = []
+                for current, following in zip(replay, replay[1:], strict=False):
+                    first = next(d for d in days if str(d) > current["date"])
+                    last = next(d for d in days if str(d) > following["date"])
+                    for row in current["ranking"]:
+                        a, b = (
+                            price_index[(row["symbol"], first)],
+                            price_index[(row["symbol"], last)],
+                        )
+                        # Evaluation label includes the verified adjustment ratio;
+                        # execution continues to use RAW OHLC and separate actions.
+                        first_open = float(a.open) * float(a.adjusted_close) / float(a.close)
+                        last_open = float(b.open) * float(b.adjusted_close) / float(b.close)
+                        panel.append(
+                            {
+                                **row,
+                                "date": current["date"],
+                                "membership_basis": current["membership_basis"],
+                                "execution_date": str(first),
+                                "next_execution_date": str(last),
+                                "forward_return": last_open / first_open - 1,
+                            }
+                        )
+                evaluated = evaluate(
+                    panel,
+                    raw,
+                    [str(d) for d in days],
+                    config,
+                    settings.data_requirements["min_average_daily_value_vnd"],
+                    control,
+                    {
+                        k: sim_config[k]
+                        for k in ("corporate_actions", "price_limit", "limit_tolerance")
+                    },
                 )
+                result["walk_forward_evaluation"] = evaluated
+                if evaluated["status"] == "COMPLETE":
+                    result.update(
+                        {
+                            k: evaluated[k]
+                            for k in (
+                                "metrics",
+                                "equity_curve",
+                                "trades",
+                                "benchmarks",
+                                "comparisons",
+                                "split",
+                                "walk_forward",
+                            )
+                        }
+                    )
+                    result["evaluation_scope"] = "OUT_OF_SAMPLE"
+                else:
+                    result["evaluation_scope"] = "FULL_REPLAY_DIAGNOSTIC_ONLY"
+                    result["limitations"].append(
+                        "Không đủ kỳ train/test: chỉ replay chẩn đoán, "
+                        "không có bằng chứng hiệu quả."
+                    )
                 if len(symbols) < config["small_universe_warning_below"]:
                     result["limitations"].append(
                         "Universe nhỏ; kết quả có độ nhạy cao với lựa chọn mã."

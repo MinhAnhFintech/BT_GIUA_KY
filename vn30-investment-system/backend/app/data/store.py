@@ -9,18 +9,35 @@ from datetime import UTC, date, datetime, timedelta
 
 import pandas as pd
 from sqlalchemy import func, select
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
+from backend.app.core.mode import DEMO as _DEMO
+from backend.app.core.mode import current as _mode
+from backend.app.core.mode import demo_db_path as _demo_path
 from backend.app.db.models import FundamentalValue, NewsItem, PriceBar, SourceFetch, Stock
 from backend.app.db.session import initialize_database
 
-engine = initialize_database()
+
+def _demo_mode() -> bool:
+    return _mode() == _DEMO
+
+
+engine = initialize_database(_demo_path() if _demo_mode() else None)
+# v3: ratio periods sorted newest-first with verified units; v2 checks may hold 2018 ratios.
+# v4: 24-quarter history for the illustrative backtest.
+# v5: duplicated statement labels kept as distinct metrics (v4 merged them for banks).
+FINANCIAL_CACHE_VERSION = "financial-cache-v5"
+# Vintages comparable for restatement checks: correct period selection AND distinct labels.
+VALID_FINANCIAL_VINTAGES = ("financial-cache-v5",)
 
 
 def _stock(session, symbol):
-    if session.get(Stock, symbol) is None:
-        session.add(Stock(symbol=symbol, sector="Unknown"))
-        session.flush()
+    session.execute(
+        sqlite_insert(Stock)
+        .values(symbol=symbol, sector="Unknown")
+        .on_conflict_do_nothing(index_elements=["symbol"])
+    )
 
 
 def _audit(batch):
@@ -42,7 +59,9 @@ def _timestamp(value):
 
 
 def _source_name(source):
-    return source if source.startswith("vnstock/") else "vnstock/" + source.upper()
+    if source.startswith(("vnstock/", "SYNTHETIC")):
+        return source if "/" in source else source + "/demo"
+    return "vnstock/" + source.upper()
 
 
 def get_latest_price_date(symbol, source=None):
@@ -51,6 +70,54 @@ def get_latest_price_date(symbol, source=None):
         if source is not None:
             stmt = stmt.where(PriceBar.source == _source_name(source))
         return session.scalar(stmt)
+
+
+def get_earliest_price_date(symbol, source=None):
+    with Session(engine) as session:
+        stmt = select(func.min(PriceBar.as_of_date)).where(PriceBar.symbol == symbol)
+        if source is not None:
+            stmt = stmt.where(PriceBar.source == _source_name(source))
+        return session.scalar(stmt)
+
+
+def price_backfill_done(symbol, source, history_start):
+    """True once older history back to ``history_start`` was requested from the source.
+
+    A newly listed stock has no older bars, so "earliest stored date" alone would
+    trigger the same backfill on every refresh.
+    """
+    with Session(engine) as session:
+        return (
+            session.scalar(
+                select(SourceFetch.id).where(
+                    SourceFetch.kind == "prices_backfill",
+                    SourceFetch.symbol == symbol,
+                    SourceFetch.source == _source_name(source),
+                    SourceFetch.as_of_date <= history_start,
+                )
+            )
+            is not None
+        )
+
+
+def mark_price_backfill(symbol, source, history_start, records, note=None):
+    with Session(engine) as session:
+        session.add(
+            SourceFetch(
+                kind="prices_backfill",
+                symbol=symbol,
+                schema_version="prices-backfill-v1",
+                unit_metadata={"records": records, **({"note": note} if note else {})},
+                source=_source_name(source),
+                source_url="backfill-marker",
+                fetched_at=datetime.now(UTC),
+                as_of_date=history_start,
+                payload_sha256=hashlib.sha256(
+                    f"{symbol}:{source}:{history_start}".encode()
+                ).hexdigest(),
+            )
+        )
+        session.commit()
 
 
 def latest_financial_fetch(symbol, kind, period, source):
@@ -62,7 +129,7 @@ def latest_financial_fetch(symbol, kind, period, source):
                 SourceFetch.symbol == symbol,
                 SourceFetch.kind == f"fundamentals_{period}_{kind}",
                 SourceFetch.source == _source_name(source),
-                SourceFetch.schema_version == "financial-cache-v2",
+                SourceFetch.schema_version == FINANCIAL_CACHE_VERSION,
             )
             .order_by(SourceFetch.fetched_at.desc())
             .limit(1)
@@ -75,7 +142,7 @@ def save_financial_fetch(symbol, kind, period, batch, latest_period):
             SourceFetch(
                 symbol=symbol,
                 kind=f"fundamentals_{period}_{kind}",
-                schema_version="financial-cache-v2",
+                schema_version=FINANCIAL_CACHE_VERSION,
                 unit_metadata={"latest_period": latest_period, "records": len(batch.records)},
                 **_audit(batch),
             )
@@ -83,8 +150,29 @@ def save_financial_fetch(symbol, kind, period, batch, latest_period):
         session.commit()
 
 
-def save_prices(symbol, batch):
-    with Session(engine) as session:
+_PRICE_KEY = ["symbol", "as_of_date", "source", "payload_sha256"]
+_FUNDAMENTAL_KEY = ["symbol", "period_end", "period_type", "metric", "source", "revision"]
+
+
+def _upsert(session, model, rows, key):
+    """INSERT ... ON CONFLICT DO NOTHING: an identical vintage saved concurrently is a no-op.
+
+    Chunked to stay under SQLite's bound-parameter limit.
+    """
+    if not rows:
+        return
+    size = max(1, 30_000 // len(rows[0]))
+    for i in range(0, len(rows), size):
+        session.execute(
+            sqlite_insert(model)
+            .values(rows[i : i + size])
+            .on_conflict_do_nothing(index_elements=key)
+        )
+
+
+def save_prices(symbol, batch, db=None):
+    rows = {}
+    with Session(db or engine) as session:
         _stock(session, symbol)
         for row in batch.records:
             ts = _timestamp(row.get("time", row.get("date")))
@@ -109,31 +197,57 @@ def save_prices(symbol, batch):
             audit["as_of_date"] = ts.astimezone(
                 __import__("datetime").timezone(timedelta(hours=7))
             ).date()
-            existing = session.scalar(
-                select(PriceBar).where(
-                    PriceBar.symbol == symbol,
-                    PriceBar.as_of_date == audit["as_of_date"],
-                    PriceBar.source == audit["source"],
-                    PriceBar.payload_sha256 == audit["payload_sha256"],
-                )
+            # A repeated session inside one payload keeps the last row.
+            rows[audit["as_of_date"]] = dict(
+                symbol=symbol,
+                **values,
+                **audit,
+                price_unit=row.get("price_unit", "SOURCE_NATIVE_UNVERIFIED"),
+                available_at=batch.provenance.fetched_at,
+                adjustment_verified=False,
+                suspended=False,
             )
-            if existing is None:
-                session.add(
-                    PriceBar(
-                        symbol=symbol,
-                        **values,
-                        **audit,
-                        price_unit=row.get("price_unit", "SOURCE_NATIVE_UNVERIFIED"),
-                        available_at=batch.provenance.fetched_at,
-                    )
-                )
+        _upsert(session, PriceBar, list(rows.values()), _PRICE_KEY)
         session.commit()
 
 
+def _row_label(row):
+    # NaN is truthy, so `a or b` would store the label "nan".
+    names = (
+        (row.get("item_en"), row.get("item"), row.get("item_id"))
+        if row.get("statement") == "ratio"
+        else (row.get("item"), row.get("item_en"), row.get("item_id"))
+    )
+    return next((_text(name) for name in names if _text(name)), None)
+
+
+def unique_labels(records):
+    """One distinct metric label per source row.
+
+    VCI bank balance sheets reuse a Vietnamese label for different lines (e.g. the net and
+    gross "Chứng khoán kinh doanh"); keying by label alone silently merged them. Unique
+    labels stay unchanged; repeated ones get the English name, then item_id and position.
+    """
+    base = [_row_label(r) for r in records]
+    counts = pd.Series([b for b in base if b]).value_counts()
+    labels, seen = [], {}
+    for row, label in zip(records, base, strict=True):
+        if label and counts.get(label, 0) > 1:
+            detail = _text(row.get("item_en")) or _text(row.get("item_id")) or "?"
+            label = f"{label} [{detail}]"
+            seen[label] = seen.get(label, 0) + 1
+            if seen[label] > 1:
+                label = f"{label} #{seen[label]}"
+        labels.append(label)
+    return labels
+
+
 def save_fundamentals(symbol, batch):
+    rows = {}
+    labels = unique_labels(batch.records)
     with Session(engine) as session:
         _stock(session, symbol)
-        for row in batch.records:
+        for row, label in zip(batch.records, labels, strict=True):
             year = row.get("yearReport", row.get("year"))
             quarter = row.get("lengthReport", row.get("quarter"))
             normalized = []
@@ -157,12 +271,7 @@ def save_fundamentals(symbol, batch):
                         "original_unit",
                     )
                 ]
-            elif row.get("item_en") or row.get("item"):
-                label = (
-                    row.get("item_en") or row.get("item")
-                    if row.get("statement") == "ratio"
-                    else row.get("item") or row.get("item_en")
-                )
+            elif _text(row.get("item_en")) or _text(row.get("item")):
                 for k, v in row.items():
                     try:
                         if len(str(k)) == 4 and str(k).isdigit():
@@ -193,51 +302,88 @@ def save_fundamentals(symbol, batch):
                     if not math.isfinite(value):
                         value = None
                 metric = str(row.get("statement", "ratio")) + ":" + metric
-                existing = session.scalar(
-                    select(FundamentalValue).where(
-                        FundamentalValue.symbol == symbol,
-                        FundamentalValue.metric == metric,
-                        FundamentalValue.period_end == end,
-                        FundamentalValue.period_type == period,
-                        FundamentalValue.source == batch.provenance.source,
-                        FundamentalValue.revision == batch.provenance.payload_sha256,
-                    )
+                rows[(metric, end, period)] = dict(
+                    symbol=symbol,
+                    metric=metric,
+                    value=value,
+                    period_end=end,
+                    period_type=period,
+                    unit=_metric_unit(row, metric),
+                    original_unit=str(row.get("original_unit") or _metric_unit(row, metric)),
+                    published_at=batch.provenance.fetched_at,
+                    available_at=batch.provenance.fetched_at,
+                    publication_inferred=True,
+                    vintage_verified=False,
+                    revision=batch.provenance.payload_sha256,
+                    missing_reason="SOURCE_VALUE_MISSING" if value is None else None,
+                    **_audit(batch),
                 )
-                if existing is None:
-                    session.add(
-                        FundamentalValue(
-                            symbol=symbol,
-                            metric=metric,
-                            value=value,
-                            period_end=end,
-                            period_type=period,
-                            unit=_metric_unit(row, metric),
-                            original_unit=str(
-                                row.get("original_unit") or _metric_unit(row, metric)
-                            ),
-                            published_at=batch.provenance.fetched_at,
-                            available_at=batch.provenance.fetched_at,
-                            publication_inferred=True,
-                            revision=batch.provenance.payload_sha256,
-                            missing_reason="SOURCE_VALUE_MISSING" if value is None else None,
-                            **_audit(batch),
-                        )
-                    )
+        _upsert(session, FundamentalValue, list(rows.values()), _FUNDAMENTAL_KEY)
         session.commit()
+
+
+def _text(value):
+    """Return a stripped label, treating None/NaN/blank as missing."""
+    if value is None or (isinstance(value, float) and math.isnan(value)):
+        return None
+    text = str(value).strip()
+    return text or None
 
 
 def _metric_unit(row, label):
     explicit = row.get("unit")
-    if explicit == "SOURCE_NATIVE_UNVERIFIED":
+    if explicit in {
+        "SOURCE_NATIVE_UNVERIFIED",
+        "ratio",
+        "percent",
+        "multiple",
+        "VND",
+        "million_VND",
+        "billion_VND",
+        "days",
+        "shares",
+    }:
         return explicit
-    if explicit in {"ratio", "percent", "multiple", "VND", "million_VND", "billion_VND"}:
-        return explicit
-    # A source's explicit printed unit is metadata; magnitude is never a unit signal.
-    if "(%)" in label or label.endswith("%"):
-        return "percent"
+    # Printed labels are not units: VCI labels "ROE (%)" but returns a fraction (0.179).
+    # Only an explicit currency scale in the label is accepted.
     if "Bn. VND" in label:
         return "billion_VND"
     return "SOURCE_NATIVE_UNVERIFIED"
+
+
+def save_news_check(symbol, batch, status):
+    """A completed news query for one symbol: status OK (items) or NO_NEWS (empty window)."""
+    with Session(engine) as session:
+        audit = _audit(batch).copy()
+        audit["payload_sha256"] = hashlib.sha256(
+            f"news-check:{symbol}:{batch.provenance.fetched_at.isoformat()}".encode()
+        ).hexdigest()
+        session.add(
+            SourceFetch(
+                kind="news_check",
+                symbol=symbol,
+                schema_version="news-check-v1",
+                unit_metadata={"status": status, "records": len(batch.records)},
+                **audit,
+            )
+        )
+        session.commit()
+
+
+def latest_news_check(symbol, known_at=None, source=None):
+    """Most recent completed news query for the symbol, or None if never checked."""
+    with Session(engine) as session:
+        stmt = select(SourceFetch).where(
+            SourceFetch.kind == "news_check", SourceFetch.symbol == symbol
+        )
+        if known_at is not None:
+            stmt = stmt.where(SourceFetch.fetched_at <= known_at)
+        if source is not None:
+            stmt = stmt.where(SourceFetch.source == _source_name(source))
+        row = session.scalar(stmt.order_by(SourceFetch.fetched_at.desc()).limit(1))
+        if row is not None:
+            session.expunge(row)
+        return row
 
 
 def save_news(batch, symbol):
@@ -332,6 +478,19 @@ def get_prices(symbol, start, end, known_at=None, source=None):
             if rows
             else pd.DataFrame()
         )
+
+
+def get_market_calendar(start, end, known_at=None, source=None):
+    """Sessions on which any stored stock traded (the market calendar for gap checks)."""
+    with Session(engine) as session:
+        stmt = select(PriceBar.as_of_date).where(
+            PriceBar.as_of_date >= start, PriceBar.as_of_date <= end
+        )
+        if known_at is not None:
+            stmt = stmt.where(PriceBar.available_at <= known_at)
+        if source is not None:
+            stmt = stmt.where(PriceBar.source == _source_name(source))
+        return sorted(set(session.scalars(stmt.distinct()).all()))
 
 
 def get_fundamentals(symbol, known_at=None, source=None):

@@ -12,11 +12,11 @@ dependencies = [
   "requests>=2.31,<3", "python-dotenv>=1.0,<2",
   "vnstock>=4.0.9", "vnai>=2.6.2",
   "fastapi>=0.115", "uvicorn>=0.30", "pandas>=2.2", "numpy>=1.26",
-  "reportlab>=4.0", "httpx>=0.27",
+  "reportlab>=4.0", "httpx>=0.27", "pypdf>=5", "python-multipart>=0.0.9", "matplotlib>=3.8",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8,<10", "ruff>=0.8", "pypdf>=5"]
+dev = ["pytest>=8,<10", "ruff>=0.8", "pypdf>=5", "TA-Lib>=0.6.5"]
 
 [tool.setuptools.packages.find]
 include = ["backend*"]
@@ -29,6 +29,8 @@ addopts = "-ra"
 [tool.ruff]
 target-version = "py311"
 line-length = 100
+# scratch/ holds throwaway debugging scripts, not shipped code.
+extend-exclude = ["scratch"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]

@@ -1,7 +1,25 @@
-version: sources-1.1.0
+version: sources-1.6.0
 timeout_seconds: 20
 max_probe_seconds: 60
-request_interval_seconds: 3
+# A hung SDK request must not block the remaining VN30 symbols (observed: 15 min stall).
+fetch_timeout_seconds: 90
+# Minimum spacing between the *starts* of two source requests, process-wide (1.5.0): at
+# most 50 requests/min, under the community limit of 60/min. Until 1.4.1 this was a fixed
+# pause added on top of each request's latency (~270 of 600 s of a refresh on 12/10).
+request_interval_seconds: 1.2
+# Reuse SDK sessions/metadata in memory. Financial response data is still checked fresh.
+financial_session_cache_seconds: 3600
+# Incremental refresh (1.4.0): four response checks cover all eight statement hashes.
+# Only changed/missing statements are remapped and persisted, reusing those responses.
+# VCI has no verified ETag/revision-only endpoint; network checks still transfer raw JSON.
+# Measured 12/10/2026 (3 refreshes, 30 symbols): the period check is 68% of ~224 s
+# (120 of ~180 requests at the 50/min spacing). No multi-symbol VCI endpoint exists
+# (the GraphQL URL vnstock still declares returned an empty body), so it cannot be one
+# request per basket. Optional sentinel (1.6.0): for this many hours after a full check of
+# all eight statements, only the ratio table (1 request) is checked; any change there runs
+# the full check. Trade-off: a revision that leaves the ratio table unchanged is seen only
+# at the next full check. 0 = full check every refresh (default: keeps same-day detection).
+financial_full_check_hours: 0
 user_agent: VN30Research/0.1 (educational source health check)
 price_unit_multiplier: 1000
 price_unit_requires_verification: true
@@ -10,7 +28,30 @@ provider_source: VCI
 provider_base_url: https://iq.vietcap.com.vn/api/iq-insight-service
 probe_symbol: FPT
 price_probe_lookback_days: 14
-financial_period_limit: 8
+# 24 quarters (6 years) so the illustrative backtest has FA history before each rebalance.
+financial_period_limit: 24
+# Calendar days of price history kept; older gaps are backfilled once.
+price_history_days: 1500
+# VCI /financial-statement trả số tiền theo đồng (VND). Kiểm chứng 10/10/2026:
+# HPG TỔNG CỘNG TÀI SẢN 2026-Q2 = 278.929.786.247.772 = Tổng cộng nguồn vốn.
+vci_statement_unit: VND
+# VCI /statistics-financial (tỷ số TTM). Nhãn SDK "ROE (%)" KHÔNG phải phần trăm:
+# giá trị là số thập phân (VCB 2026-Q2 roe = 0.179158 = 17,9%). Kiểm chứng vốn hóa:
+# HPG market_cap 2026-Q2 = 169.703.586.852.000 = 8.442.964.520 CP × ~20.100 VND.
+# Trường không có trong bảng giữ SOURCE_NATIVE_UNVERIFIED; dòng metadata bị bỏ.
+vci_ratio_metadata_fields: [year, quarter, ratioTTMId, ratioType, ratioYearId]
+vci_ratio_units:
+  ratio: [roe, roa, roic, gross_margin, ebit_margin, pre_tax_profit_margin, net_margin,
+    dividend_yield, net_interest_margin, avg_yield_on_earning_assets, avg_cost_of_financing,
+    non_interest_income, cost_to_income_ratio, cir, loans_growth, deposit_growth, ldr, npl,
+    loan_loss_reserve_to_loans, provision_to_outstanding_loans, casa_ratio, car,
+    equity_to_liabilities, equity_to_loans, equity_to_assets]
+  multiple: [pe_ratio, pb_ratio, ps_ratio, price_to_cash_flow, ev_to_ebitda, debt_to_equity,
+    debtPerEquity, financial_leverage, current_ratio, quick_ratio, cash_ratio, asset_turnover,
+    fixed_asset_turnover, loan_loss_reserves_to_npls]
+  VND: [market_cap, ebit, ebitda]
+  days: [days_sales_outstanding, days_inventory_outstanding, days_payable_outstanding, cash_cycle]
+  shares: [outstanding_shares]
 price_complete_after_local: "16:00"
 probes:
   - {name: vnstock_universe, kind: universe, required: true}

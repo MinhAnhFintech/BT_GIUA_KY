@@ -1,0 +1,75 @@
+version: documents-1.0.0
+# Company documents (stage 5). Retrieval only: nothing here changes a score, so this file has
+# its own version and is not part of the scoring config_hash.
+zenodo:
+  # "Vietnam Listed Companies Annual Reports PDF Dataset, 2000–2025" (Ngo Phu Thanh, UEL),
+  # referenced by github.com/Tumiqa/vn-annual-report-miner. Checked 12/10/2026 via
+  # https://zenodo.org/api/records/20949551: version 1.0.0 (27/06/2026), open access,
+  # licence cc-by-4.0, 13,982 PDFs (status ok), 30/30 VN30 tickers have >= 1 report.
+  record_id: 20949551
+  doi: 10.5281/zenodo.20949551
+  api: https://zenodo.org/api/records
+  # The import refuses the index when the record's licence is not listed here.
+  allowed_licenses: [cc-by-4.0]
+  attribution: >-
+    Ngo, Phu Thanh. Vietnam Listed Companies Annual Reports PDF Dataset, 2000–2025 (v1.0.0).
+    Zenodo. https://doi.org/10.5281/zenodo.20949551. Giấy phép CC BY 4.0.
+  index_file: file_index_full.csv
+  archive_pattern: "vn_bctn_{period}.zip"
+  # Member paths inside each archive (checked on vn_bctn_2021_2025.zip).
+  member_prefix: full_data/
+  # The dataset only contains annual reports ("BCTN").
+  document_type: annual_report
+  request_timeout_seconds: 180
+# Tickers that changed issuer: reports before ``issuer_since`` belong to another entity and are
+# shown with a warning, never merged silently.
+ticker_reuse:
+  VPL: {issuer_since: 2024, note: "VPL 2007–2011 là pháp nhân Vinpearl cũ (sáp nhập Vingroup 2012), khác Vinpearl niêm yết 2025"}
+storage_dir: data/documents
+max_upload_mb: 150
+# Document types accepted by manual upload (spec F).
+types:
+  annual_report: Báo cáo thường niên
+  financial_statement_year: BCTC năm
+  financial_statement_quarter: BCTC quý
+  business_results: Kết quả kinh doanh
+  company_news: Tin/công bố doanh nghiệp
+  other: Tài liệu khác
+# Annual reports carry no publication date in the index: available_at is inferred as fiscal
+# year end + this lag (Circular 96/2020: audited annual FS within 90 days, annual report within
+# 20 days after) and flagged PUBLICATION_INFERRED. Documents are not used in scoring.
+annual_report_publication_lag_days: 110
+# Pages whose text layer has fewer characters are "no text" (scanned) and need OCR.
+min_text_chars_per_page: 40
+ocr:
+  # Optional: needs the Tesseract binary with the Vietnamese model (vie) and PyMuPDF to render
+  # pages. Without them pages stay NO_TEXT_LAYER and the UI says "chưa trích xuất".
+  enabled: true
+  language: vie
+  dpi: 200
+  max_pages: 300
+search:
+  page_size: 20
+  snippet_tokens: 24
+# Extractive "summary": verbatim sentences from the document that match the topic terms, each
+# with its page number. No generated text; no match -> "không tìm thấy".
+summary:
+  max_sentences: 6
+  min_sentence_chars: 40
+  max_sentence_chars: 400
+  topics:
+    ket_qua_kinh_doanh:
+      label: Kết quả kinh doanh
+      terms: [doanh thu, lợi nhuận sau thuế, lợi nhuận trước thuế, tổng tài sản, kết quả kinh doanh]
+    co_tuc:
+      label: Cổ tức
+      terms: [cổ tức, chia cổ tức, tỷ lệ cổ tức]
+    ke_hoach:
+      label: Kế hoạch năm tới
+      terms: [kế hoạch, mục tiêu, chỉ tiêu kế hoạch]
+    rui_ro:
+      label: Rủi ro
+      terms: [rủi ro, quản trị rủi ro, nợ xấu, biến động]
+    quan_tri:
+      label: Quản trị, nhân sự
+      terms: [hội đồng quản trị, ban kiểm soát, tổng giám đốc, đại hội đồng cổ đông]

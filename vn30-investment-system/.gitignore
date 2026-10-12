@@ -14,4 +14,20 @@ data/*
 reports_out/*
 !reports_out/.gitkeep
 .agents/
-
+# VCI-derived numbers (no redistribution right found): internal use, regenerate locally with
+# the commands in README ("Tái tạo tài liệu số liệu"), never commit.
+docs/GOLDEN_FA.md
+docs/GOLDEN_TA.md
+docs/TA_CROSSCHECK.md
+docs/STAGE2_REVIEW.md
+docs/RANKING_*.md
+docs/DATA_AVAILABILITY_VALUES.md
+docs/MARGIN_REVIEW.md
+docs/NEWS_STATS*.md
+docs/EVIDENCE_VCI.md
+# Dashboard E2E screenshots/traces contain VCI data (real project) and test output.
+frontend/e2e-artifacts/
+frontend/test-results/
+frontend/playwright-report/
+**/skills/**
+.claude

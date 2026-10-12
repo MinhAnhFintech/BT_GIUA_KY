@@ -1,0 +1,13 @@
+# gitleaks config: default rules plus the Vnstock API key format that leaked once.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "vnstock-api-key"
+description = "Vnstock API key"
+regex = '''vnstock_[0-9a-f]{32}'''
+keywords = ["vnstock_"]
+
+[allowlist]
+description = "Placeholder values in example files"
+regexes = ['''VNSTOCK_API_KEY=\s*$''', '''nhap_khoa_cua_ban''']

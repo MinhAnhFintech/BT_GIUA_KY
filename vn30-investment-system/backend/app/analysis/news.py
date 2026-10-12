@@ -6,6 +6,7 @@ import hashlib
 import logging
 import math
 import re
+import unicodedata
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -42,29 +43,73 @@ def title_similarity(title1: str, title2: str) -> float:
     return len(intersection) / len(union)
 
 
-def classify_event(title: str, events_config: dict[str, Any]) -> tuple[str, float]:
+def _contains(text: str, term: str) -> bool:
+    """Whole-word, case-insensitive match so 'lỗ' does not match 'lỗi'."""
+    pattern = r"(?<!\w)" + re.escape(term.lower()) + r"(?!\w)"
+    return re.search(pattern, text.lower()) is not None
+
+
+def normalize_title(title: str, abbreviations: dict[str, str] | None = None) -> str:
+    """Text the keyword rules read: Unicode NFC, lower case, abbreviations expanded.
+
+    Abbreviations (``news.abbreviations`` in config, e.g. "tgđ" -> "tổng giám đốc") are
+    replaced as whole words, longest first so "tv hđqt" wins over "hđqt". Only the matching
+    text changes; the stored and displayed title stays the source's own wording.
+    """
+    text = unicodedata.normalize("NFC", title).lower()
+    if not abbreviations:
+        return text
+    keys = sorted((unicodedata.normalize("NFC", k).lower() for k in abbreviations), key=len)
+    lookup = {unicodedata.normalize("NFC", k).lower(): v for k, v in abbreviations.items()}
+    pattern = r"(?<!\w)(" + "|".join(re.escape(k) for k in reversed(keys)) + r")(?!\w)"
+    return re.sub(pattern, lambda m: lookup[m.group(1)], text)
+
+
+def event_matches(title: str, event_cfg: dict[str, Any]) -> list[str]:
+    """Matched terms of one event, or [] when it does not apply.
+
+    ``terms``: any one must match. ``requires_any`` (optional): a second group, one of which
+    must also match (e.g. a personnel change *and* a senior role).
+    """
+    hits = [t for t in event_cfg.get("terms", []) if _contains(title, t)]
+    if not hits:
+        return []
+    if "requires_any" in event_cfg:
+        also = [t for t in event_cfg["requires_any"] if _contains(title, t)]
+        return hits + also if also else []
+    return hits
+
+
+def classify_event(
+    title: str, events_config: dict[str, Any], abbreviations: dict[str, str] | None = None
+) -> tuple[str, float]:
     """Classify news event type and impact score.
 
     Args:
         title: News title string.
         events_config: Event classification config from scoring.yaml.
+        abbreviations: ``news.abbreviations``; when given the title is normalized first.
 
     Returns:
-        Tuple of (event_type, impact_score).
+        Tuple of (event_type, impact_score). The highest impact wins; on a tie the event
+        listed first in config wins.
     """
-    title_lower = title.lower()
+    if abbreviations:
+        title = normalize_title(title, abbreviations)
     best_event = "other"
     best_impact = events_config.get("other", {}).get("impact", 0.3)
+    best_matched = False
 
     for event_type, event_cfg in events_config.items():
-        terms = event_cfg.get("terms", [])
-        for term in terms:
-            if term.lower() in title_lower:
-                impact = event_cfg.get("impact", 0.3)
-                if impact > best_impact:
-                    best_event = event_type
-                    best_impact = impact
-                break
+        if event_type == "other":
+            continue
+        if event_matches(title, event_cfg):
+            impact = event_cfg.get("impact", 0.3)
+            # A matched event beats "other" even at equal impact.
+            if impact > best_impact or not best_matched:
+                best_event = event_type
+                best_impact = impact
+                best_matched = True
 
     return best_event, best_impact
 
@@ -75,8 +120,9 @@ def score_sentiment(
     negative_terms: list[str],
     neutral_score: float = 50.0,
     sentiment_scale: float = 50.0,
+    keyword_confidence: float = 0.25,
 ) -> tuple[float, float, str]:
-    """Score sentiment of a news title using keyword matching.
+    """Score sentiment of a news title using whole-word keyword matching.
 
     Args:
         title: News title.
@@ -84,14 +130,13 @@ def score_sentiment(
         negative_terms: List of negative keywords.
         neutral_score: Base score for neutral news.
         sentiment_scale: Scale factor for sentiment adjustment.
+        keyword_confidence: Confidence added per matched keyword (capped at 1).
 
     Returns:
         Tuple of (sentiment_score [0-100], confidence [0-1], direction).
     """
-    title_lower = title.lower()
-
-    pos_count = sum(1 for term in positive_terms if term.lower() in title_lower)
-    neg_count = sum(1 for term in negative_terms if term.lower() in title_lower)
+    pos_count = sum(1 for term in positive_terms if _contains(title, term))
+    neg_count = sum(1 for term in negative_terms if _contains(title, term))
 
     total = pos_count + neg_count
     if total == 0:
@@ -99,7 +144,7 @@ def score_sentiment(
 
     # Net sentiment direction
     net = pos_count - neg_count
-    confidence = min(1.0, total * 0.25)  # More keywords = higher confidence
+    confidence = min(1.0, total * keyword_confidence)  # More keywords = higher confidence
 
     if net > 0:
         adjustment = min(sentiment_scale, net * sentiment_scale * 0.5)
@@ -184,6 +229,7 @@ def score_news(
     news_df: pd.DataFrame | None,
     config: dict[str, Any],
     as_of: datetime | None = None,
+    max_items: int | None = 20,
 ) -> NewsResult:
     """Compute news score from news DataFrame.
 
@@ -220,6 +266,7 @@ def score_news(
     positive_terms = news_config.get("positive_terms", [])
     negative_terms = news_config.get("negative_terms", [])
     events_config = news_config.get("events", {})
+    abbreviations = news_config.get("abbreviations") or {}
 
     # Convert DataFrame to list of dicts
     news_items = news_df.to_dict("records")
@@ -246,12 +293,17 @@ def score_news(
     eligible_count = 0
     total_weight = 0.0
     weighted_sum = 0.0
+    skipped = {"no_title": 0, "no_date": 0, "not_fresh": 0}
 
     for item in news_items:
         title = str(item.get("title", item.get("news_title", item.get("newsTitle", ""))))
         if not title.strip() or title in {"nan", "None"}:
+            skipped["no_title"] += 1
             continue
-        url = str(item.get("url", item.get("news_url", "")))
+        url = item.get("url", item.get("news_url"))
+        # VCI company news carries no article link (news_source_link empty on 250/250 items
+        # checked 2026-10-12); the stored text "None" is not a link and is never shown as one.
+        url = None if url is None or str(url).strip() in {"", "None", "nan"} else str(url)
 
         # Parse published date
         pub_date = None
@@ -267,6 +319,7 @@ def score_news(
                     continue
 
         if pub_date is None or pd.isna(pub_date):
+            skipped["no_date"] += 1
             continue
 
         if pub_date.tzinfo is None:
@@ -275,15 +328,27 @@ def score_news(
         # Freshness weight
         freshness = compute_freshness_weight(pub_date, as_of, half_life)
         if freshness <= 0:
+            skipped["not_fresh"] += 1
             continue
+
+        # Keyword rules read the normalized text (NFC, lower case, abbreviations expanded).
+        text = normalize_title(title, abbreviations)
 
         # Sentiment
         sentiment_score, confidence, direction = score_sentiment(
-            title, positive_terms, negative_terms, neutral_score, sentiment_scale
+            text,
+            positive_terms,
+            negative_terms,
+            neutral_score,
+            sentiment_scale,
+            news_config.get("keyword_confidence", 0.25),
         )
 
         # Event classification
-        event_type, impact = classify_event(title, events_config)
+        event_type, impact = classify_event(text, events_config)
+        if direction == "neutral" and event_type != "other":
+            # A company event without tone words is valid neutral evidence, not missing data.
+            confidence = max(confidence, news_config.get("event_neutral_confidence", 0.3))
 
         # Combined item score
         item_weight = freshness * impact
@@ -292,10 +357,28 @@ def score_news(
             eligible_count += 1
             weighted_sum += sentiment_score * item_weight
             total_weight += item_weight
+        matched = {
+            "positive": [t for t in positive_terms if _contains(text, t)],
+            "negative": [t for t in negative_terms if _contains(text, t)],
+            "event": event_matches(text, events_config.get(event_type, {})),
+        }
+        if eligible:
+            reason = "Được tính"
+        elif direction == "neutral" and event_type == "other":
+            reason = "Không có từ khóa giọng điệu hay sự kiện doanh nghiệp"
+        else:
+            reason = f"Độ tin cậy {confidence:.2f} < ngưỡng {min_confidence:.2f}"
 
+        expanded = text != unicodedata.normalize("NFC", title).lower()
         item_detail = {
             "title": title[:200],  # Truncate for storage
+            # What the rules matched on, shown when an abbreviation was expanded.
+            "normalized_title": text[:240] if expanded else None,
             "url": url,
+            "link_note": None if url else "Nguồn không cung cấp link bài",
+            # Traceability when the source gives no link: stored record id + the endpoint.
+            "record_id": None if pd.isna(item.get("id")) else int(item["id"]),
+            "source_url": item.get("source_url"),
             "published_at": pub_date.isoformat(),
             "sentiment_score": round(sentiment_score, 2),
             "confidence": round(confidence, 2),
@@ -305,8 +388,25 @@ def score_news(
             "freshness": round(freshness, 4),
             "weight": round(item_weight, 4),
             "eligible": eligible,
+            "matched_terms": matched,
+            "reason": reason,
         }
         item_scores.append(item_detail)
+
+    # Counts over every item (the item list below is truncated for payload size).
+    eligible_items = [i for i in item_scores if i["eligible"]]
+    counts = {
+        "fetched_in_window": original_count,
+        "duplicates": dedup_count,
+        **skipped,
+        "analyzed": len(item_scores),
+        "eligible": len(eligible_items),
+        "eligible_neutral": sum(i["direction"] == "neutral" for i in eligible_items),
+        "eligible_with_tone": sum(i["direction"] != "neutral" for i in eligible_items),
+        "ineligible": len(item_scores) - len(eligible_items),
+        "with_link": sum(bool(i["url"]) for i in item_scores),
+        "shown": len(item_scores[:max_items]),
+    }
 
     if total_weight == 0 or not item_scores:
         return NewsResult(
@@ -316,7 +416,8 @@ def score_news(
             breakdown={
                 "items_analyzed": len(item_scores),
                 "items_eligible": eligible_count,
-                "items": item_scores[:20],
+                "counts": counts,
+                "items": item_scores[:max_items],
             },
         )
 
@@ -330,7 +431,8 @@ def score_news(
         "items_eligible": eligible_count,
         "total_weight": round(total_weight, 4),
         "final_score": round(final_score, 4),
-        "items": item_scores[:20],  # Limit items in breakdown
+        "counts": counts,
+        "items": item_scores[:max_items],  # Limit items in breakdown; counts cover all items
     }
 
     status = "COMPLETE" if eligible_count >= 1 else "PARTIAL_ANALYSIS"

@@ -17,6 +17,8 @@ from backend.app.db.models import (
     TradingSession,
     UniverseMember,
     UniverseSnapshot,
+    Vn30Constituent,
+    Vn30Coverage,
 )
 
 
@@ -213,6 +215,31 @@ def _verified_fixture(engine):
                 for s, sector in [("FPT", "technology"), ("MWG", "retail")]
             ]
         )
+        # A synthetic verified CSV-history range, bounded at both ends. The
+        # legacy snapshot above alone must not authorize historical replay.
+        session.add(
+            Vn30Coverage(
+                verified_from=date(2025, 1, 1),
+                verified_to=date(2026, 6, 5),
+                observed_on=date(2026, 6, 5),
+                changes_file_sha256="f" * 64,
+                notes=["SYNTHETIC test history; not a real HOSE verification"],
+                imported_at=datetime(2026, 6, 5, tzinfo=UTC),
+            )
+        )
+        session.add_all(
+            [
+                Vn30Constituent(
+                    symbol=s,
+                    effective_from=date(2025, 1, 1),
+                    effective_to=date(2026, 6, 5),
+                    source="SYNTHETIC csv fixture",
+                    verified=True,
+                    imported_at=datetime(2026, 6, 5, tzinfo=UTC),
+                )
+                for s in ("FPT", "MWG")
+            ]
+        )
         day = date(2025, 1, 1)
         while day <= date(2026, 6, 5):
             if day.weekday() < 5:
@@ -293,7 +320,8 @@ def _verified_fixture(engine):
             period_end=date(2026, 3, 31),
             period_type="quarter",
             metric="ratio:ROE",
-            value=0,
+            # Not 0: an exact 0.0 ratio is treated as a VCI "not applicable" placeholder.
+            value=0.02,
             unit="ratio",
             original_unit="ratio",
             published_at=datetime(2026, 5, 5, tzinfo=UTC),
@@ -309,16 +337,26 @@ def _verified_fixture(engine):
         return revised.id
 
 
+def _roe_only(settings, *sectors):
+    """One absolute ROE rule (no own-history blend: fixtures hold only a few quarters)."""
+    settings.sector_metrics["sets"]["roe_only"] = {
+        "metrics": {
+            "roe": dict(
+                weight=1, lower=0, upper=0.4, direction="higher", unit="ratio", own_history=False
+            )
+        }
+    }
+    for sector in sectors:
+        settings.sector_metrics["sector_sets"][sector] = "roe_only"
+
+
 def test_verified_replay_executes_and_future_revision_cannot_change_initial_signal(
     tmp_path, monkeypatch
 ):
     engine = _isolated_engine(tmp_path, monkeypatch)
     revision_id = _verified_fixture(engine)
     settings = load_settings().model_copy(deep=True)
-    for sector in ("technology", "retail"):
-        settings.sector_metrics["sectors"][sector] = {
-            "roe": dict(weight=1, lower=0, upper=0.4, direction="higher", unit="ratio")
-        }
+    _roe_only(settings, "technology", "retail")
     settings.backtest.update(
         top_n=1, annual_sessions=240, risk_free_annual=0.03, random_baseline_runs=3
     )
@@ -347,6 +385,64 @@ def test_unknown_backtest_parameter_is_rejected_before_persistence():
         )
 
 
+def test_strict_replay_reads_only_vci_prices(tmp_path, monkeypatch):
+    from sqlalchemy import select
+
+    engine = _isolated_engine(tmp_path, monkeypatch)
+    _verified_fixture(engine)
+    with Session(engine) as session:
+        original = session.scalar(select(PriceBar).where(PriceBar.symbol == "FPT"))
+        columns = {
+            c.name: getattr(original, c.name) for c in PriceBar.__table__.columns if c.name != "id"
+        }
+        columns.update(source="vnstock/KBS", payload_sha256="f" * 64)
+        other = PriceBar(**columns)
+        session.add(other)
+        session.commit()
+        other_id = other.id
+    result = run_backtest(
+        {
+            "start_date": "2026-05-04",
+            "end_date": "2026-06-05",
+            "symbols": ["FPT", "MWG"],
+            "top_n": 1,
+        },
+        load_settings(),
+    )
+    assert other_id not in result["input_record_ids"]["price_bars"]
+
+
+def test_observed_roster_cannot_be_carried_to_next_rebalance(tmp_path, monkeypatch):
+    from sqlalchemy import delete
+
+    from backend.app.data.universe import record_observation
+
+    engine = _isolated_engine(tmp_path, monkeypatch)
+    _verified_fixture(engine)
+    with Session(engine) as session:
+        session.execute(delete(UniverseMember))
+        session.execute(delete(UniverseSnapshot))
+        session.execute(delete(Vn30Coverage))
+        session.execute(delete(Vn30Constituent))
+        record_observation(
+            session, ["FPT", "MWG"], date(2026, 5, 4), "SYNTHETIC", datetime(2026, 5, 4, tzinfo=UTC)
+        )
+        session.commit()
+    settings = load_settings().model_copy(deep=True)
+    _roe_only(settings, "technology", "retail")
+    result = run_backtest(
+        {
+            "start_date": "2026-05-04",
+            "end_date": "2026-06-05",
+            "symbols": ["FPT", "MWG"],
+            "top_n": 1,
+        },
+        settings,
+    )
+    assert result["status"] == "UNAVAILABLE"
+    assert any("2026-05-29" in r and "VN30 point-in-time" in r for r in result["reasons"])
+
+
 def test_null_revision_cannot_resurrect_an_older_financial_value(tmp_path, monkeypatch):
     from sqlalchemy import select
 
@@ -355,9 +451,7 @@ def test_null_revision_cannot_resurrect_an_older_financial_value(tmp_path, monke
     engine = _isolated_engine(tmp_path, monkeypatch)
     revision_id = _verified_fixture(engine)
     settings = load_settings().model_copy(deep=True)
-    settings.sector_metrics["sectors"]["technology"] = {
-        "roe": dict(weight=1, lower=0, upper=0.4, direction="higher", unit="ratio")
-    }
+    _roe_only(settings, "technology")
     with Session(engine) as session:
         revised = session.get(FundamentalValue, revision_id)
         revised.value = None
@@ -388,3 +482,94 @@ def test_null_revision_cannot_resurrect_an_older_financial_value(tmp_path, monke
         )
         assert after_revision is None
         assert "FA" in reason
+
+
+def test_historical_constituent_absent_from_current_selection_is_not_dropped(tmp_path, monkeypatch):
+    from sqlalchemy import select
+
+    engine = _isolated_engine(tmp_path, monkeypatch)
+    _verified_fixture(engine)
+    with Session(engine) as session:
+        snapshot = session.scalar(select(UniverseSnapshot))
+        session.add(Stock(symbol="OLD", sector="technology"))
+        session.flush()
+        session.add(UniverseMember(snapshot_id=snapshot.id, symbol="OLD", sector="technology"))
+        session.add(
+            Vn30Constituent(
+                symbol="OLD",
+                effective_from=date(2025, 1, 1),
+                effective_to=date(2026, 6, 5),
+                source="SYNTHETIC csv fixture",
+                verified=True,
+                imported_at=datetime(2026, 6, 5, tzinfo=UTC),
+            )
+        )
+        session.commit()
+    result = run_backtest(
+        {
+            "start_date": "2026-05-04",
+            "end_date": "2026-06-05",
+            "symbols": ["FPT", "MWG"],
+            "top_n": 1,
+        },
+        load_settings(),
+    )
+    assert result["status"] == "UNAVAILABLE"
+    assert any("OLD" in reason and "giá" in reason for reason in result["reasons"])
+    with Session(engine) as session:
+        session.get(Stock, "OLD").sector = "retail"
+        session.commit()
+    changed = run_backtest(
+        {
+            "start_date": "2026-05-04",
+            "end_date": "2026-06-05",
+            "symbols": ["FPT", "MWG"],
+            "top_n": 1,
+        },
+        load_settings(),
+    )
+    assert result["data_hash"] != changed["data_hash"]
+
+
+def test_legacy_verified_flag_does_not_authorize_historical_membership(tmp_path, monkeypatch):
+    from sqlalchemy import delete
+
+    engine = _isolated_engine(tmp_path, monkeypatch)
+    _verified_fixture(engine)
+    with Session(engine) as session:
+        session.execute(delete(Vn30Coverage))
+        session.execute(delete(Vn30Constituent))
+        session.commit()
+    result = run_backtest(
+        {
+            "start_date": "2026-05-04",
+            "end_date": "2026-06-05",
+            "symbols": ["FPT", "MWG"],
+            "top_n": 1,
+        },
+        load_settings(),
+    )
+    assert result["status"] == "UNAVAILABLE" and result["metrics"] is None
+    assert any("VN30 lịch sử" in reason for reason in result["reasons"])
+
+
+def test_verified_flag_cannot_replace_missing_adjusted_price(tmp_path, monkeypatch):
+    from sqlalchemy import select
+
+    engine = _isolated_engine(tmp_path, monkeypatch)
+    _verified_fixture(engine)
+    with Session(engine) as session:
+        bar = session.scalar(select(PriceBar).where(PriceBar.as_of_date == date(2026, 5, 4)))
+        bar.adjusted_close = None
+        session.commit()
+    result = run_backtest(
+        {
+            "start_date": "2026-05-04",
+            "end_date": "2026-06-05",
+            "symbols": ["FPT", "MWG"],
+            "top_n": 1,
+        },
+        load_settings(),
+    )
+    assert result["status"] == "UNAVAILABLE" and result["metrics"] is None
+    assert any("giá VND điều chỉnh" in reason for reason in result["reasons"])

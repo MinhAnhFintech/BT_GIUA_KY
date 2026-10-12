@@ -21,6 +21,23 @@ def test_configuration_hash_is_stable() -> None:
     assert len(load_settings().config_hash) == 64
 
 
+def test_old_analysis_config_is_read_without_adding_backtest_v2_fields():
+    document = deepcopy(load_settings().model_dump())
+    document["backtest"]["version"] = "backtest-1.0.0"
+    for key in (
+        "liquidity_window",
+        "walk_forward_min_train_periods",
+        "cap_modes",
+        "ablations",
+        "synthetic",
+    ):
+        document["backtest"].pop(key)
+    restored = Settings.model_validate(document)
+    assert restored.config_hash == document["config_hash"]
+    assert "liquidity_window" not in restored.backtest
+    assert restored.backtest == document["backtest"]
+
+
 @pytest.mark.parametrize(
     "change",
     [
@@ -47,7 +64,7 @@ def test_duplicate_symbol_rejected() -> None:
 
 def test_too_few_symbols_rejected() -> None:
     document = load_settings().universe.model_dump()
-    document["selected"] = document["selected"][:4]
+    document["selected"] = []  # spec: 1-30 symbols
     with pytest.raises(ValidationError):
         UniverseConfig.model_validate(document)
 
@@ -99,3 +116,21 @@ def test_invalid_execution_assumptions_rejected(change: dict) -> None:
     document["backtest"].update(change)
     with pytest.raises(ValidationError):
         Settings.model_validate(document)
+
+
+def test_settings_cache_follows_file_edits_and_returns_independent_copies(tmp_path):
+    """Stage 8: parsed YAML is cached by file bytes (load_settings cost 87 ms -> ~6 ms)."""
+    import shutil
+
+    from backend.app.core.config import CONFIG_NAMES, PROJECT_ROOT, load_settings
+
+    for name in CONFIG_NAMES:
+        shutil.copy(PROJECT_ROOT / "config" / f"{name}.yaml", tmp_path / f"{name}.yaml")
+    first = load_settings(tmp_path)
+    first.scoring["ta"]["rsi_window"] = 99  # a caller mutating its copy
+    assert load_settings(tmp_path).scoring["ta"]["rsi_window"] == 14
+    path = tmp_path / "scoring.yaml"
+    path.write_text(path.read_text("utf-8").replace("rsi_window: 14", "rsi_window: 21"), "utf-8")
+    edited = load_settings(tmp_path)
+    assert edited.scoring["ta"]["rsi_window"] == 21  # an edit is seen without a restart
+    assert edited.config_hash != first.config_hash

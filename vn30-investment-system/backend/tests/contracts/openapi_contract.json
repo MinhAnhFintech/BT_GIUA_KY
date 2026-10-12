@@ -1,0 +1,1552 @@
+{
+ "operations": {
+  "POST /api/backtests": {
+   "parameters": [],
+   "request": {
+    "application/json": "BacktestRequest"
+   },
+   "responses": {
+    "202": "JobAccepted",
+    "409": "ErrorResponse",
+    "422": "ErrorResponse",
+    "500": "ErrorResponse"
+   }
+  },
+  "GET /api/backtests/{backtest_id}": {
+   "parameters": [
+    "path:backtest_id!"
+   ],
+   "request": {},
+   "responses": {
+    "200": "JobResult",
+    "404": "ErrorResponse",
+    "422": "HTTPValidationError",
+    "500": "ErrorResponse"
+   }
+  },
+  "GET /api/backtests/{backtest_id}/report": {
+   "parameters": [
+    "path:backtest_id!"
+   ],
+   "request": {},
+   "responses": {
+    "200": null,
+    "404": "ErrorResponse",
+    "422": "HTTPValidationError",
+    "500": "ErrorResponse"
+   }
+  },
+  "POST /api/backtests/{backtest_id}/report": {
+   "parameters": [
+    "path:backtest_id!"
+   ],
+   "request": {},
+   "responses": {
+    "202": "JobAccepted",
+    "404": "ErrorResponse",
+    "409": "ErrorResponse",
+    "422": "HTTPValidationError",
+    "500": "ErrorResponse"
+   }
+  },
+  "GET /api/config": {
+   "parameters": [],
+   "request": {},
+   "responses": {
+    "200": "ConfigResponse"
+   }
+  },
+  "GET /api/data/quality": {
+   "parameters": [
+    "query:limit",
+    "query:offset",
+    "query:symbol"
+   ],
+   "request": {},
+   "responses": {
+    "200": "QualityResponse",
+    "422": "HTTPValidationError"
+   }
+  },
+  "POST /api/data/refresh": {
+   "parameters": [],
+   "request": {
+    "application/json": "RefreshRequest|null"
+   },
+   "responses": {
+    "202": "JobAccepted",
+    "409": "ErrorResponse",
+    "422": "ErrorResponse",
+    "500": "ErrorResponse"
+   }
+  },
+  "GET /api/documents": {
+   "parameters": [
+    "query:limit",
+    "query:offset",
+    "query:q",
+    "query:symbol",
+    "query:type",
+    "query:year"
+   ],
+   "request": {},
+   "responses": {
+    "200": "DocumentListResponse",
+    "422": "ErrorResponse",
+    "500": "ErrorResponse"
+   }
+  },
+  "POST /api/documents/catalog/refresh": {
+   "parameters": [],
+   "request": {},
+   "responses": {
+    "202": "JobAccepted",
+    "409": "ErrorResponse",
+    "500": "ErrorResponse"
+   }
+  },
+  "GET /api/documents/coverage": {
+   "parameters": [],
+   "request": {},
+   "responses": {
+    "200": "DocumentCoverageResponse"
+   }
+  },
+  "POST /api/documents/fetch": {
+   "parameters": [],
+   "request": {
+    "application/json": "FetchDocumentsRequest"
+   },
+   "responses": {
+    "202": "JobAccepted",
+    "404": "ErrorResponse",
+    "409": "ErrorResponse",
+    "422": "ErrorResponse",
+    "500": "ErrorResponse"
+   }
+  },
+  "POST /api/documents/upload": {
+   "parameters": [],
+   "request": {
+    "multipart/form-data": "Body_upload_document_api_documents_upload_post"
+   },
+   "responses": {
+    "201": "DocumentOut",
+    "413": "ErrorResponse",
+    "422": "ErrorResponse",
+    "500": "ErrorResponse"
+   }
+  },
+  "GET /api/documents/{document_id}": {
+   "parameters": [
+    "path:document_id!"
+   ],
+   "request": {},
+   "responses": {
+    "200": "DocumentOut",
+    "404": "ErrorResponse",
+    "422": "HTTPValidationError",
+    "500": "ErrorResponse"
+   }
+  },
+  "GET /api/documents/{document_id}/file": {
+   "parameters": [
+    "path:document_id!"
+   ],
+   "request": {},
+   "responses": {
+    "200": null,
+    "404": "ErrorResponse",
+    "422": "HTTPValidationError",
+    "500": "ErrorResponse"
+   }
+  },
+  "GET /api/documents/{document_id}/pages/{page_no}": {
+   "parameters": [
+    "path:document_id!",
+    "path:page_no!"
+   ],
+   "request": {},
+   "responses": {
+    "200": "DocumentPageResponse",
+    "404": "ErrorResponse",
+    "422": "HTTPValidationError",
+    "500": "ErrorResponse"
+   }
+  },
+  "GET /api/documents/{document_id}/summary": {
+   "parameters": [
+    "path:document_id!",
+    "query:q",
+    "query:topic"
+   ],
+   "request": {},
+   "responses": {
+    "200": "DocumentSummaryResponse",
+    "404": "ErrorResponse",
+    "422": "ErrorResponse",
+    "500": "ErrorResponse"
+   }
+  },
+  "GET /api/health": {
+   "parameters": [],
+   "request": {},
+   "responses": {
+    "200": "HealthResponse"
+   }
+  },
+  "GET /api/jobs/{job_id}": {
+   "parameters": [
+    "path:job_id!"
+   ],
+   "request": {},
+   "responses": {
+    "200": "JobResult",
+    "404": "ErrorResponse",
+    "422": "HTTPValidationError",
+    "500": "ErrorResponse"
+   }
+  },
+  "POST /api/jobs/{job_id}/cancel": {
+   "parameters": [
+    "path:job_id!"
+   ],
+   "request": {},
+   "responses": {
+    "202": "CancelResponse",
+    "404": "ErrorResponse",
+    "409": "ErrorResponse",
+    "422": "HTTPValidationError",
+    "500": "ErrorResponse"
+   }
+  },
+  "GET /api/logs": {
+   "parameters": [
+    "query:entries",
+    "query:kind",
+    "query:limit",
+    "query:offset",
+    "query:run_id"
+   ],
+   "request": {},
+   "responses": {
+    "200": "LogsResponse",
+    "422": "HTTPValidationError"
+   }
+  },
+  "GET /api/mode": {
+   "parameters": [],
+   "request": {},
+   "responses": {
+    "200": "ModeResponse"
+   }
+  },
+  "POST /api/mode": {
+   "parameters": [],
+   "request": {
+    "application/json": "ModeRequest"
+   },
+   "responses": {
+    "200": "ModeResponse",
+    "409": "ErrorResponse",
+    "422": "HTTPValidationError",
+    "500": "ErrorResponse"
+   }
+  },
+  "GET /api/rankings": {
+   "parameters": [
+    "query:run_id"
+   ],
+   "request": {},
+   "responses": {
+    "200": "RankingResponse",
+    "404": "ErrorResponse",
+    "409": "ErrorResponse",
+    "422": "HTTPValidationError",
+    "500": "ErrorResponse"
+   }
+  },
+  "GET /api/reports": {
+   "parameters": [
+    "query:limit",
+    "query:offset"
+   ],
+   "request": {},
+   "responses": {
+    "200": "ReportsPage",
+    "422": "HTTPValidationError"
+   }
+  },
+  "POST /api/reports/stock/{symbol}": {
+   "parameters": [
+    "path:symbol!"
+   ],
+   "request": {
+    "application/json": "ReportRequest|null"
+   },
+   "responses": {
+    "202": "JobAccepted",
+    "404": "ErrorResponse",
+    "409": "ErrorResponse",
+    "422": "HTTPValidationError",
+    "500": "ErrorResponse"
+   }
+  },
+  "POST /api/reports/summary": {
+   "parameters": [],
+   "request": {
+    "application/json": "ReportRequest|null"
+   },
+   "responses": {
+    "202": "JobAccepted",
+    "404": "ErrorResponse",
+    "409": "ErrorResponse",
+    "422": "HTTPValidationError",
+    "500": "ErrorResponse"
+   }
+  },
+  "GET /api/reports/{report_id}/download": {
+   "parameters": [
+    "path:report_id!"
+   ],
+   "request": {},
+   "responses": {
+    "200": null,
+    "404": "ErrorResponse",
+    "422": "HTTPValidationError",
+    "500": "ErrorResponse"
+   }
+  },
+  "GET /api/runs": {
+   "parameters": [
+    "query:limit",
+    "query:offset"
+   ],
+   "request": {},
+   "responses": {
+    "200": "RunsPage",
+    "422": "HTTPValidationError"
+   }
+  },
+  "POST /api/runs": {
+   "parameters": [],
+   "request": {
+    "application/json": "RunRequest|null"
+   },
+   "responses": {
+    "202": "RunAccepted",
+    "409": "ErrorResponse",
+    "422": "ErrorResponse",
+    "500": "ErrorResponse"
+   }
+  },
+  "POST /api/runs/{run_id}/cancel": {
+   "parameters": [
+    "path:run_id!"
+   ],
+   "request": {},
+   "responses": {
+    "202": "CancelResponse",
+    "404": "ErrorResponse",
+    "409": "ErrorResponse",
+    "422": "HTTPValidationError",
+    "500": "ErrorResponse"
+   }
+  },
+  "GET /api/runs/{run_id}/sensitivity": {
+   "parameters": [
+    "path:run_id!"
+   ],
+   "request": {},
+   "responses": {
+    "200": "SensitivityResponse",
+    "404": "ErrorResponse",
+    "409": "ErrorResponse",
+    "422": "HTTPValidationError",
+    "500": "ErrorResponse"
+   }
+  },
+  "GET /api/runs/{run_id}/status": {
+   "parameters": [
+    "path:run_id!"
+   ],
+   "request": {},
+   "responses": {
+    "200": "RunStatus",
+    "404": "ErrorResponse",
+    "422": "HTTPValidationError",
+    "500": "ErrorResponse"
+   }
+  },
+  "GET /api/stocks/{symbol}/analysis": {
+   "parameters": [
+    "path:symbol!",
+    "query:include_ids",
+    "query:run_id"
+   ],
+   "request": {},
+   "responses": {
+    "200": "StockAnalysisResponse",
+    "404": "ErrorResponse",
+    "409": "ErrorResponse",
+    "422": "HTTPValidationError",
+    "500": "ErrorResponse"
+   }
+  },
+  "GET /api/stocks/{symbol}/financials": {
+   "parameters": [
+    "path:symbol!",
+    "query:limit",
+    "query:offset",
+    "query:quarters",
+    "query:run_id",
+    "query:statement"
+   ],
+   "request": {},
+   "responses": {
+    "200": "FinancialsResponse",
+    "404": "ErrorResponse",
+    "409": "ErrorResponse",
+    "422": "HTTPValidationError",
+    "500": "ErrorResponse"
+   }
+  },
+  "GET /api/stocks/{symbol}/news": {
+   "parameters": [
+    "path:symbol!",
+    "query:limit",
+    "query:offset",
+    "query:run_id"
+   ],
+   "request": {},
+   "responses": {
+    "200": "NewsResponse",
+    "404": "ErrorResponse",
+    "409": "ErrorResponse",
+    "422": "HTTPValidationError",
+    "500": "ErrorResponse"
+   }
+  },
+  "GET /api/stocks/{symbol}/prices": {
+   "parameters": [
+    "path:symbol!",
+    "query:as_of",
+    "query:end",
+    "query:indicators",
+    "query:run_id",
+    "query:start"
+   ],
+   "request": {},
+   "responses": {
+    "200": "PriceResponse",
+    "404": "ErrorResponse",
+    "409": "ErrorResponse",
+    "422": "ErrorResponse",
+    "500": "ErrorResponse"
+   }
+  },
+  "POST /api/vn30/changes": {
+   "parameters": [],
+   "request": {
+    "text/csv": "string"
+   },
+   "responses": {
+    "200": "ChangesImportResponse",
+    "409": "ErrorResponse",
+    "413": "ErrorResponse",
+    "415": "ErrorResponse",
+    "422": "ErrorResponse",
+    "500": "ErrorResponse"
+   }
+  },
+  "GET /api/vn30/constituents": {
+   "parameters": [
+    "query:date",
+    "query:include_unverified"
+   ],
+   "request": {},
+   "responses": {
+    "200": "ConstituentsResponse",
+    "422": "HTTPValidationError"
+   }
+  },
+  "POST /api/vn30/refresh": {
+   "parameters": [],
+   "request": {},
+   "responses": {
+    "202": "JobAccepted",
+    "409": "ErrorResponse",
+    "500": "ErrorResponse"
+   }
+  }
+ },
+ "schemas": {
+  "BacktestRequest": {
+   "properties": [
+    "buy_fee",
+    "dataset",
+    "end_date",
+    "mode",
+    "rebalance",
+    "relation",
+    "sell_fee",
+    "sell_tax",
+    "slippage",
+    "start_date",
+    "symbols",
+    "top_n"
+   ],
+   "required": []
+  },
+  "Body_upload_document_api_documents_upload_post": {
+   "properties": [
+    "doc_type",
+    "file",
+    "fiscal_year",
+    "period",
+    "published_at",
+    "source_url",
+    "symbol"
+   ],
+   "required": [
+    "doc_type",
+    "file",
+    "symbol"
+   ]
+  },
+  "CancelResponse": {
+   "properties": [
+    "job_id",
+    "message",
+    "status"
+   ],
+   "required": [
+    "job_id",
+    "message",
+    "status"
+   ]
+  },
+  "CatalogYear": {
+   "properties": [
+    "catalog_id",
+    "fiscal_year",
+    "note",
+    "size_bytes",
+    "stored_document_id"
+   ],
+   "required": [
+    "catalog_id",
+    "fiscal_year",
+    "note",
+    "size_bytes",
+    "stored_document_id"
+   ]
+  },
+  "ChangesImportResponse": {
+   "properties": [
+    "coverage",
+    "rows",
+    "sha256"
+   ],
+   "required": [
+    "coverage",
+    "rows",
+    "sha256"
+   ]
+  },
+  "ConfigResponse": {
+   "properties": [
+    "backtest",
+    "changelog",
+    "config_hash",
+    "data_requirements",
+    "scoring",
+    "sector_metrics",
+    "versions"
+   ],
+   "required": [
+    "backtest",
+    "config_hash",
+    "data_requirements",
+    "scoring",
+    "sector_metrics",
+    "versions"
+   ]
+  },
+  "Constituent": {
+   "properties": [
+    "effective_from",
+    "effective_to",
+    "sector",
+    "source",
+    "symbol",
+    "verified"
+   ],
+   "required": [
+    "effective_from",
+    "effective_to",
+    "sector",
+    "source",
+    "symbol",
+    "verified"
+   ]
+  },
+  "ConstituentsResponse": {
+   "properties": [
+    "basis",
+    "coverage",
+    "date",
+    "members",
+    "reason",
+    "timezone",
+    "verified"
+   ],
+   "required": [
+    "coverage",
+    "date",
+    "members",
+    "verified"
+   ]
+  },
+  "Coverage": {
+   "properties": [
+    "changes_file_sha256",
+    "notes",
+    "observed_days",
+    "observed_on",
+    "verified_from",
+    "verified_to"
+   ],
+   "required": [
+    "changes_file_sha256",
+    "notes",
+    "observed_days",
+    "observed_on",
+    "verified_from",
+    "verified_to"
+   ]
+  },
+  "CoverageRow": {
+   "properties": [
+    "catalog",
+    "status",
+    "stored",
+    "stored_types",
+    "symbol"
+   ],
+   "required": [
+    "catalog",
+    "status",
+    "stored",
+    "stored_types",
+    "symbol"
+   ]
+  },
+  "DataFreshness": {
+   "properties": [
+    "as_of_date",
+    "financial_period_latest",
+    "financial_period_oldest",
+    "known_at",
+    "news_checked_latest",
+    "news_checked_oldest",
+    "price_note",
+    "price_session_latest",
+    "price_session_oldest",
+    "stale_price_symbols",
+    "timezone"
+   ],
+   "required": [
+    "as_of_date",
+    "financial_period_latest",
+    "financial_period_oldest",
+    "known_at",
+    "news_checked_latest",
+    "news_checked_oldest",
+    "price_note",
+    "price_session_latest",
+    "price_session_oldest",
+    "stale_price_symbols"
+   ]
+  },
+  "DocumentCoverageResponse": {
+   "properties": [
+    "attribution",
+    "document_type_in_index",
+    "doi",
+    "index_imported_at",
+    "index_sha256",
+    "license",
+    "limitations",
+    "ocr",
+    "rows",
+    "source",
+    "symbols_total",
+    "symbols_with_documents",
+    "types"
+   ],
+   "required": [
+    "attribution",
+    "document_type_in_index",
+    "doi",
+    "index_imported_at",
+    "index_sha256",
+    "license",
+    "limitations",
+    "ocr",
+    "rows",
+    "source",
+    "symbols_total",
+    "symbols_with_documents",
+    "types"
+   ]
+  },
+  "DocumentHit": {
+   "properties": [
+    "doc_type",
+    "document_id",
+    "fiscal_year",
+    "page",
+    "rank",
+    "snippet",
+    "symbol",
+    "title"
+   ],
+   "required": [
+    "doc_type",
+    "document_id",
+    "fiscal_year",
+    "page",
+    "rank",
+    "snippet",
+    "symbol",
+    "title"
+   ]
+  },
+  "DocumentListResponse": {
+   "properties": [
+    "documents",
+    "filters",
+    "hits",
+    "hits_total",
+    "not_found_message",
+    "page"
+   ],
+   "required": [
+    "documents",
+    "filters",
+    "page"
+   ]
+  },
+  "DocumentOut": {
+   "properties": [
+    "available_at",
+    "created_at",
+    "doc_type",
+    "doc_type_label",
+    "download_url",
+    "file_name",
+    "fiscal_year",
+    "flags",
+    "id",
+    "license",
+    "ocr_pages",
+    "pages",
+    "period",
+    "publication_inferred",
+    "published_at",
+    "sha256",
+    "size_bytes",
+    "source",
+    "source_url",
+    "symbol",
+    "text_pages",
+    "text_status",
+    "title"
+   ],
+   "required": [
+    "available_at",
+    "created_at",
+    "doc_type",
+    "doc_type_label",
+    "download_url",
+    "file_name",
+    "fiscal_year",
+    "flags",
+    "id",
+    "license",
+    "ocr_pages",
+    "pages",
+    "period",
+    "publication_inferred",
+    "published_at",
+    "sha256",
+    "size_bytes",
+    "source",
+    "source_url",
+    "symbol",
+    "text_pages",
+    "text_status",
+    "title"
+   ]
+  },
+  "DocumentPageResponse": {
+   "properties": [
+    "citation",
+    "document_id",
+    "method",
+    "page",
+    "pages",
+    "text"
+   ],
+   "required": [
+    "citation",
+    "document_id",
+    "method",
+    "page",
+    "pages",
+    "text"
+   ]
+  },
+  "DocumentSummaryResponse": {
+   "properties": [
+    "citation",
+    "document_id",
+    "found",
+    "message",
+    "method",
+    "sentences",
+    "terms",
+    "topic"
+   ],
+   "required": [
+    "citation",
+    "document_id",
+    "found",
+    "message",
+    "method",
+    "sentences",
+    "terms",
+    "topic"
+   ]
+  },
+  "ErrorBody": {
+   "properties": [
+    "code",
+    "details",
+    "message"
+   ],
+   "required": [
+    "code",
+    "message"
+   ]
+  },
+  "ErrorResponse": {
+   "properties": [
+    "error"
+   ],
+   "required": [
+    "error"
+   ]
+  },
+  "FetchDocumentsRequest": {
+   "properties": [
+    "catalog_ids"
+   ],
+   "required": [
+    "catalog_ids"
+   ]
+  },
+  "FinancialRow": {
+   "properties": [
+    "available_at",
+    "fetched_at",
+    "metric",
+    "period_end",
+    "period_type",
+    "source",
+    "statement",
+    "unit",
+    "value"
+   ],
+   "required": [
+    "available_at",
+    "fetched_at",
+    "metric",
+    "period_end",
+    "period_type",
+    "source",
+    "statement",
+    "unit",
+    "value"
+   ]
+  },
+  "FinancialsResponse": {
+   "properties": [
+    "items",
+    "known_at",
+    "page",
+    "periods",
+    "run_id",
+    "symbol",
+    "timezone"
+   ],
+   "required": [
+    "items",
+    "known_at",
+    "page",
+    "periods",
+    "run_id",
+    "symbol"
+   ]
+  },
+  "HTTPValidationError": {
+   "properties": [
+    "detail"
+   ],
+   "required": []
+  },
+  "HealthResponse": {
+   "properties": [
+    "active_jobs",
+    "api_key_present",
+    "config_hash",
+    "config_versions",
+    "data_mode",
+    "generated_at",
+    "scoring_version",
+    "status",
+    "timezone",
+    "writer"
+   ],
+   "required": [
+    "active_jobs",
+    "api_key_present",
+    "config_hash",
+    "config_versions",
+    "data_mode",
+    "generated_at",
+    "scoring_version",
+    "status"
+   ]
+  },
+  "JobAccepted": {
+   "properties": [
+    "cancel_url",
+    "job_id",
+    "kind",
+    "message",
+    "status",
+    "status_url"
+   ],
+   "required": [
+    "cancel_url",
+    "job_id",
+    "kind",
+    "message",
+    "status",
+    "status_url"
+   ]
+  },
+  "JobInfo": {
+   "properties": [
+    "cancel_requested",
+    "created_at",
+    "error",
+    "finished_at",
+    "job_id",
+    "kind",
+    "progress",
+    "stage",
+    "status",
+    "timing"
+   ],
+   "required": [
+    "created_at",
+    "job_id",
+    "kind",
+    "status",
+    "timing"
+   ]
+  },
+  "JobResult": {
+   "properties": [
+    "cancel_requested",
+    "created_at",
+    "error",
+    "finished_at",
+    "job_id",
+    "kind",
+    "progress",
+    "result",
+    "stage",
+    "status",
+    "timing"
+   ],
+   "required": [
+    "created_at",
+    "job_id",
+    "kind",
+    "status",
+    "timing"
+   ]
+  },
+  "LogEntry": {
+   "properties": [
+    "logged_at",
+    "message",
+    "seconds",
+    "stage",
+    "status",
+    "symbol"
+   ],
+   "required": [
+    "logged_at",
+    "message",
+    "seconds",
+    "stage",
+    "status",
+    "symbol"
+   ]
+  },
+  "LogsResponse": {
+   "properties": [
+    "items",
+    "page",
+    "timezone"
+   ],
+   "required": [
+    "items",
+    "page"
+   ]
+  },
+  "MarginConfigOut": {
+   "properties": [
+    "cap_score",
+    "enabled",
+    "measure",
+    "min_votes",
+    "validation"
+   ],
+   "required": [
+    "cap_score",
+    "enabled",
+    "measure"
+   ]
+  },
+  "MembershipBasis": {
+   "properties": [
+    "basis",
+    "day",
+    "source"
+   ],
+   "required": [
+    "basis",
+    "day",
+    "source"
+   ]
+  },
+  "ModeRequest": {
+   "properties": [
+    "mode"
+   ],
+   "required": [
+    "mode"
+   ]
+  },
+  "ModeResponse": {
+   "properties": [
+    "database",
+    "label",
+    "mode",
+    "provider_source"
+   ],
+   "required": [
+    "database",
+    "label",
+    "mode",
+    "provider_source"
+   ]
+  },
+  "NewsItemOut": {
+   "properties": [
+    "confidence",
+    "direction",
+    "eligible",
+    "event_type",
+    "link_note",
+    "matched_terms",
+    "normalized_title",
+    "published_at",
+    "reason",
+    "record_id",
+    "sentiment_score",
+    "title",
+    "url",
+    "weight"
+   ],
+   "required": [
+    "confidence",
+    "direction",
+    "eligible",
+    "event_type",
+    "link_note",
+    "matched_terms",
+    "published_at",
+    "reason",
+    "record_id",
+    "sentiment_score",
+    "title",
+    "url",
+    "weight"
+   ]
+  },
+  "NewsResponse": {
+   "properties": [
+    "counts",
+    "flags",
+    "items",
+    "known_at",
+    "page",
+    "reasons",
+    "run_id",
+    "score",
+    "status",
+    "symbol",
+    "timezone",
+    "window_days"
+   ],
+   "required": [
+    "counts",
+    "flags",
+    "items",
+    "known_at",
+    "page",
+    "reasons",
+    "run_id",
+    "score",
+    "status",
+    "symbol",
+    "window_days"
+   ]
+  },
+  "Page": {
+   "properties": [
+    "limit",
+    "next_offset",
+    "offset",
+    "total"
+   ],
+   "required": [
+    "limit",
+    "next_offset",
+    "offset",
+    "total"
+   ]
+  },
+  "PriceResponse": {
+   "properties": [
+    "bars",
+    "end",
+    "indicators",
+    "known_at",
+    "price_unit",
+    "source",
+    "start",
+    "symbol",
+    "timezone",
+    "volume_unit"
+   ],
+   "required": [
+    "bars",
+    "end",
+    "known_at",
+    "price_unit",
+    "source",
+    "start",
+    "symbol",
+    "volume_unit"
+   ]
+  },
+  "QualityIssue": {
+   "properties": [
+    "as_of_date",
+    "code",
+    "detail",
+    "detected_at",
+    "severity",
+    "symbol"
+   ],
+   "required": [
+    "as_of_date",
+    "code",
+    "detail",
+    "detected_at",
+    "severity",
+    "symbol"
+   ]
+  },
+  "QualityResponse": {
+   "properties": [
+    "items",
+    "page"
+   ],
+   "required": [
+    "items",
+    "page"
+   ]
+  },
+  "RankingResponse": {
+   "properties": [
+    "as_of_date",
+    "by_sector",
+    "config_hash",
+    "config_versions",
+    "data_freshness",
+    "data_hash",
+    "disclaimer",
+    "generated_at",
+    "known_at",
+    "main_ranking",
+    "membership",
+    "peer_universe",
+    "result_hash",
+    "run_id",
+    "score_meaning",
+    "secondary_ranking",
+    "timezone",
+    "timing"
+   ],
+   "required": [
+    "as_of_date",
+    "by_sector",
+    "config_hash",
+    "config_versions",
+    "data_freshness",
+    "data_hash",
+    "disclaimer",
+    "generated_at",
+    "known_at",
+    "main_ranking",
+    "peer_universe",
+    "result_hash",
+    "run_id",
+    "score_meaning",
+    "secondary_ranking"
+   ]
+  },
+  "RefreshRequest": {
+   "properties": [
+    "resume",
+    "symbols"
+   ],
+   "required": []
+  },
+  "ReportEntry": {
+   "properties": [
+    "created_at",
+    "download_url",
+    "file_sha256",
+    "kind",
+    "report_id",
+    "run_id",
+    "symbol"
+   ],
+   "required": [
+    "created_at",
+    "download_url",
+    "file_sha256",
+    "kind",
+    "report_id"
+   ]
+  },
+  "ReportRequest": {
+   "properties": [
+    "run_id"
+   ],
+   "required": []
+  },
+  "ReportsPage": {
+   "properties": [
+    "items",
+    "page"
+   ],
+   "required": [
+    "items",
+    "page"
+   ]
+  },
+  "RunAccepted": {
+   "properties": [
+    "as_of_date",
+    "cancel_url",
+    "config_hash",
+    "job_id",
+    "kind",
+    "message",
+    "peer_universe_size",
+    "run_id",
+    "status",
+    "status_url",
+    "symbols"
+   ],
+   "required": [
+    "as_of_date",
+    "cancel_url",
+    "config_hash",
+    "job_id",
+    "kind",
+    "message",
+    "peer_universe_size",
+    "run_id",
+    "status",
+    "status_url",
+    "symbols"
+   ]
+  },
+  "RunLogSummary": {
+   "properties": [
+    "as_of_date",
+    "entries",
+    "finished_at",
+    "kind",
+    "progress",
+    "run_id",
+    "seconds_by_stage",
+    "started_at",
+    "status",
+    "symbols"
+   ],
+   "required": [
+    "as_of_date",
+    "entries",
+    "finished_at",
+    "kind",
+    "progress",
+    "run_id",
+    "seconds_by_stage",
+    "started_at",
+    "status",
+    "symbols"
+   ]
+  },
+  "RunRequest": {
+   "properties": [
+    "as_of_date",
+    "config_version",
+    "symbols"
+   ],
+   "required": []
+  },
+  "RunStatus": {
+   "properties": [
+    "as_of_date",
+    "cancel_requested",
+    "config_hash",
+    "created_at",
+    "error",
+    "finished_at",
+    "job_id",
+    "kind",
+    "progress",
+    "run_id",
+    "stage",
+    "status",
+    "timing"
+   ],
+   "required": [
+    "created_at",
+    "job_id",
+    "kind",
+    "run_id",
+    "status",
+    "timing"
+   ]
+  },
+  "RunSummary": {
+   "properties": [
+    "as_of_date",
+    "config_hash",
+    "created_at",
+    "finished_at",
+    "format",
+    "main",
+    "result_hash",
+    "run_id",
+    "secondary",
+    "status"
+   ],
+   "required": [
+    "as_of_date",
+    "config_hash",
+    "created_at",
+    "finished_at",
+    "format",
+    "main",
+    "result_hash",
+    "run_id",
+    "secondary",
+    "status"
+   ]
+  },
+  "RunsPage": {
+   "properties": [
+    "items",
+    "page"
+   ],
+   "required": [
+    "items",
+    "page"
+   ]
+  },
+  "ScoreRow": {
+   "properties": [
+    "as_of_date",
+    "data_completeness",
+    "fa_score",
+    "financials_period",
+    "flags",
+    "news_cutoff",
+    "news_score",
+    "percentile",
+    "price_as_of",
+    "rank",
+    "rank_before_margin_cap",
+    "reasons",
+    "sector",
+    "sector_rank",
+    "source",
+    "status",
+    "symbol",
+    "ta_score",
+    "tier",
+    "total_score",
+    "total_score_before_margin_cap"
+   ],
+   "required": [
+    "sector",
+    "status",
+    "symbol"
+   ]
+  },
+  "ScoringConfigOut": {
+   "properties": [
+    "disclaimer",
+    "score_meaning",
+    "weights"
+   ],
+   "required": [
+    "disclaimer",
+    "score_meaning",
+    "weights"
+   ]
+  },
+  "SectorConfigOut": {
+   "properties": [
+    "volatile_margin"
+   ],
+   "required": []
+  },
+  "SensitivityResponse": {
+   "properties": [
+    "as_of_date",
+    "base",
+    "note",
+    "per_stock",
+    "run_id",
+    "sets",
+    "stocks"
+   ],
+   "required": [
+    "as_of_date",
+    "base",
+    "note",
+    "per_stock",
+    "run_id",
+    "sets",
+    "stocks"
+   ]
+  },
+  "SnippetPart": {
+   "properties": [
+    "match",
+    "text"
+   ],
+   "required": [
+    "match",
+    "text"
+   ]
+  },
+  "StockAnalysisResponse": {
+   "properties": [
+    "as_of_date",
+    "breakdown",
+    "config_hash",
+    "data_completeness",
+    "data_freshness",
+    "data_hash",
+    "disclaimer",
+    "fa_score",
+    "fa_score_before_margin_cap",
+    "flags",
+    "known_at",
+    "last_price",
+    "news_score",
+    "provenance",
+    "reasons",
+    "run_id",
+    "sector",
+    "status",
+    "symbol",
+    "ta_score",
+    "timezone",
+    "total_score",
+    "total_score_before_margin_cap"
+   ],
+   "required": [
+    "as_of_date",
+    "breakdown",
+    "config_hash",
+    "data_completeness",
+    "data_freshness",
+    "data_hash",
+    "disclaimer",
+    "flags",
+    "known_at",
+    "last_price",
+    "provenance",
+    "reasons",
+    "run_id",
+    "sector",
+    "status",
+    "symbol"
+   ]
+  },
+  "SummarySentence": {
+   "properties": [
+    "matched_terms",
+    "page",
+    "text"
+   ],
+   "required": [
+    "matched_terms",
+    "page",
+    "text"
+   ]
+  },
+  "ValidationError": {
+   "properties": [
+    "ctx",
+    "input",
+    "loc",
+    "msg",
+    "type"
+   ],
+   "required": [
+    "loc",
+    "msg",
+    "type"
+   ]
+  }
+ }
+}
