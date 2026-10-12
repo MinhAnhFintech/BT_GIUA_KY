@@ -18,6 +18,63 @@ class StockSearchItem(BaseModel):
     has_data: bool = Field(description="Đã có dữ liệu giá trong hệ thống")
 
 
+class StockQuote(BaseModel):
+    ticker: str
+    short_name: str | None
+    close: float | None
+    change: float | None
+    change_pct: float | None
+    as_of: date | None
+
+
+class ScreenerItem(BaseModel):
+    ticker: str
+    short_name: str | None
+    industry: str | None
+    close: float | None
+    change_pct: float | None
+    action: Literal["MUA", "NẮM GIỮ", "BÁN"]
+    score: int
+    confidence: Literal["CAO", "TRUNG BÌNH", "THẤP"]
+    fundamental_score: int | None
+    technical_score: int
+    trend: Literal["UPTREND", "DOWNTREND", "SIDEWAYS"]
+    valuation_method: str | None
+    valuation_multiple: float | None
+    valuation_percentile: float | None
+    roe: float | None
+    piotroski: str | None
+    upside_low_pct: float | None
+
+
+class FinancialPeriod(BaseModel):
+    year: int
+    quarter: int
+    pe: float | None = None
+    pb: float | None = None
+    ps: float | None = None
+    ev_ebitda: float | None = None
+    eps: float | None = None
+    bvps: float | None = None
+    market_cap: float | None = None
+    dividend_yield: float | None = None
+    roe: float | None = None
+    roa: float | None = None
+    gross_margin: float | None = None
+    net_margin: float | None = None
+    asset_turnover: float | None = None
+    debt_to_equity: float | None = None
+    current_ratio: float | None = None
+    quick_ratio: float | None = None
+    revenue: float | None = None
+    gross_profit: float | None = None
+    net_income: float | None = None
+    operating_cash_flow: float | None = None
+    total_assets: float | None = None
+    equity: float | None = None
+    quality_warnings: list[str] = []
+
+
 class StockInfo(BaseModel):
     ticker: str
     company_name: str | None

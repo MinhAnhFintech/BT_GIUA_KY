@@ -116,4 +116,24 @@ Thời gian phản hồi `/dashboard` (30 mã VN30): trung vị 27 ms, p95 37 ms
   - Điểm được tính theo bách phân vị của bội số hiện tại trong lịch sử.
   - Vùng giá tham chiếu = giá khi bội số quay về P25 (kịch bản thận trọng) hoặc trung vị lịch sử.
 
+## Giao diện web (frontend)
+
+Mở http://127.0.0.1:3000 (hoặc http://localhost:3000).
+
+| Trang | Nội dung |
+|---|---|
+| `/` | **Cơ hội đầu tư VN30**: số mã MUA / NẮM GIỮ / BÁN và bảng xếp hạng theo điểm tổng hợp (lấy từ `GET /stocks/screener`, cache đến khi có dữ liệu mới) |
+| `/stocks/{mã}` | Dashboard: giá, 8 ô chỉ số, biểu đồ nến (MA20/50/200, khối lượng, RSI, MACD), khuyến nghị, tín hiệu, dải định giá P/E–P/B, Piotroski, kết quả kinh doanh, rủi ro và chất lượng dữ liệu |
+
+- **Thanh tìm kiếm** (phím tắt `/`): chờ 500 ms sau khi ngừng gõ mới gọi API (gõ "vinamilk" chỉ sinh 1 request), dropdown gợi ý điều hướng được bằng ↑ ↓ Enter Esc. Gõ đúng mã thì nhấn Enter là mở ngay.
+- **Watchlist** ở sidebar: bấm ★ trên dashboard để thêm hoặc bỏ mã. Danh sách lưu trong trình duyệt; giá lấy bằng một request `GET /stocks/quotes`.
+- **Mã chưa có dữ liệu** (ngoài VN30): trang hiện nút "Đồng bộ dữ liệu ngay". Hệ thống gọi `POST /sync/stocks/{mã}` rồi tự hỏi lại mỗi 3 giây, thường khoảng 10 giây là có dashboard.
+- **Dữ liệu**: TanStack Query, `staleTime` 1 phút. Khi làm mới, trang giữ khung cũ và làm mờ nhẹ thay vì nháy skeleton.
+- **Biểu đồ**: nến dùng `lightweight-charts` (TradingView) với các khung riêng, không có trục kép. Dải định giá và kết quả kinh doanh dùng `recharts`. Mỗi biểu đồ có chú giải và bảng số liệu đi kèm.
+- **Màu sắc**:
+  - Tăng/giảm dùng màu trạng thái và luôn kèm mũi tên/dấu ±.
+  - MA20/50/200 dùng 3 màu đã kiểm định phân biệt được với người mù màu ở cả chế độ sáng và tối.
+  - Dark mode là bộ màu riêng (`next-themes`), không đảo màu tự động.
+- **Kiểu dữ liệu TypeScript** sinh từ OpenAPI của backend: `npm run gen:api` (cần backend đang chạy).
+
 **Khuyến nghị** = 60% cơ bản + 40% kỹ thuật: từ 65 điểm là MUA, từ 40 điểm trở xuống là BÁN, còn lại NẮM GIỮ. Độ tin cậy CAO khi cơ bản và kỹ thuật cùng chiều. Dashboard kèm cờ rủi ro (thanh khoản < 1 tỷ/phiên, biến động > 50%/năm, đang lỗ, Nợ/VCSH > 2,5…) và cảnh báo chất lượng dữ liệu.

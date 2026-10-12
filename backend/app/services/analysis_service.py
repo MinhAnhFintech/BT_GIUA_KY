@@ -1,14 +1,16 @@
 """Ghép phân tích kỹ thuật + cơ bản thành dashboard và khuyến nghị đầu tư."""
 
+import threading
 from datetime import date, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
 import pandas as pd
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.models import FinancialRatio, Stock
+from app.models import FinancialRatio, Stock, StockPrice
 from app.repositories import FinancialRepository, PriceRepository, StockRepository
 from app.services.fundamental_service import FundamentalService
 from app.services.technical_service import TechnicalService, prices_to_frame
@@ -21,6 +23,10 @@ DISCLAIMER = (
     "Khuyến nghị được tạo tự động từ mô hình định lượng trên dữ liệu công khai, chỉ mang tính tham khảo, "
     "không phải lời khuyên đầu tư. Nhà đầu tư tự chịu trách nhiệm với quyết định của mình."
 )
+
+
+_screener_cache: dict[tuple, list[dict[str, Any]]] = {}
+_screener_lock = threading.Lock()
 
 
 class StockNotFoundError(LookupError):
@@ -75,6 +81,57 @@ class StockAnalysisService:
             for r in df.to_dict("records")
         ]
         return {"ticker": stock.ticker, "count": len(bars), "bars": bars}
+
+    # ------------------------------------------------------------ screener
+
+    def screener(self, tickers: list[str]) -> list[dict[str, Any]]:
+        """Chạy dashboard cho cả nhóm, xếp hạng theo điểm tổng hợp giảm dần.
+
+        Kết quả được cache tới khi có phiên giá hoặc BCTC mới (khoá = dữ liệu mới nhất trong DB).
+        """
+        db = self.stocks.db
+        version = db.execute(
+            select(func.max(StockPrice.trade_date), select(func.max(FinancialRatio.updated_at)).scalar_subquery())
+        ).one()
+        key = (tuple(tickers), version[0], version[1])
+        with _screener_lock:
+            if key in _screener_cache:
+                return _screener_cache[key]
+
+        items = []
+        for ticker in tickers:
+            try:
+                d = self.dashboard(ticker)
+            except LookupError:
+                continue
+            rec, fa, tech = d["recommendation"], d["fundamental"], d["technical"]
+            val = fa["valuation"] or {}
+            metric = val.get(val.get("primary_metric", ""), {}) if val else {}
+            pio = fa["piotroski"]
+            items.append({
+                "ticker": d["stock"]["ticker"],
+                "short_name": d["stock"]["short_name"],
+                "industry": d["stock"]["industry"],
+                "close": tech["price"]["close"],
+                "change_pct": tech["price"]["change_pct"],
+                "action": rec["action"],
+                "score": rec["score"],
+                "confidence": rec["confidence"],
+                "fundamental_score": rec["fundamental_score"],
+                "technical_score": rec["technical_score"],
+                "trend": tech["trend"],
+                "valuation_method": val.get("method"),
+                "valuation_multiple": metric.get("current"),
+                "valuation_percentile": metric.get("percentile"),
+                "roe": (fa["ttm"] or {}).get("roe"),
+                "piotroski": f"{pio['score']}/{pio['max_score']}" if pio else None,
+                "upside_low_pct": (val.get("fair_value") or {}).get("upside_low_pct") if val else None,
+            })
+        items.sort(key=lambda i: i["score"], reverse=True)
+        with _screener_lock:
+            _screener_cache.clear()  # chỉ giữ phiên bản dữ liệu mới nhất
+            _screener_cache[key] = items
+        return items
 
     # ------------------------------------------------------------ dashboard
 

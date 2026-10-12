@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     DB_ECHO: bool = False
 
     # Danh sách origin được phép gọi API (frontend Next.js)
-    CORS_ORIGINS: list[str] = ["http://localhost:3000"]
+    CORS_ORIGINS: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
 
     # --- vnstock ---
     VNSTOCK_API_KEY: str | None = None

@@ -19,6 +19,9 @@ class StockRepository(BaseRepository[Stock]):
     def get_by_ticker(self, ticker: str) -> Stock | None:
         return self.db.scalars(select(Stock).where(Stock.ticker == ticker.upper())).first()
 
+    def get_by_tickers(self, tickers: Sequence[str]) -> Sequence[Stock]:
+        return self.db.scalars(select(Stock).where(Stock.ticker.in_([t.upper() for t in tickers]))).all()
+
     def search_by_ticker(self, keyword: str, limit: int = 10) -> list[tuple[Stock, bool]]:
         """Tìm theo mã (khớp đầu) hoặc tên công ty (không phân biệt dấu tiếng Việt).
 

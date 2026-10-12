@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { Geist_Mono, Inter } from "next/font/google";
 import "./globals.css";
+
+import { AppShell } from "@/components/layout/AppShell";
+
 import Providers from "./providers";
 
 const inter = Inter({
@@ -14,8 +17,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Phân tích cơ hội đầu tư cổ phiếu",
-  description: "Hệ thống phân tích cổ phiếu và xuất báo cáo PDF tự động",
+  title: { default: "StockLens VN - Phân tích cơ hội đầu tư", template: "%s | StockLens VN" },
+  description: "Hệ thống phân tích cổ phiếu Việt Nam: kỹ thuật, cơ bản, định giá và khuyến nghị tự động",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -25,8 +28,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${inter.variable} ${geistMono.variable} h-full antialiased`}
       suppressHydrationWarning
     >
-      <body className="min-h-full flex flex-col">
-        <Providers>{children}</Providers>
+      <body className="min-h-full">
+        <Providers>
+          <AppShell>{children}</AppShell>
+        </Providers>
       </body>
     </html>
   );

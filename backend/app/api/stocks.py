@@ -1,24 +1,30 @@
-from typing import Any
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.repositories import FinancialRepository, StockRepository
+from app.models import Stock
+from app.repositories import FinancialRepository, PriceRepository, StockRepository
 from app.schemas import ChartDataResponse, DashboardResponse, StandardResponse, StockSearchItem
+from app.schemas.stock import FinancialPeriod, ScreenerItem, StockQuote
 from app.services.analysis_service import NoPriceDataError, StockAnalysisService, StockNotFoundError
 
 router = APIRouter(prefix="/stocks", tags=["stocks"])
 
-FINANCIAL_FIELDS = (
-    "pe", "pb", "ps", "ev_ebitda", "eps", "bvps", "market_cap", "dividend_yield", "roe", "roa",
-    "gross_margin", "net_margin", "asset_turnover", "debt_to_equity", "current_ratio", "quick_ratio",
-    "revenue", "gross_profit", "net_income", "operating_cash_flow", "total_assets", "equity",
-)
+ERROR_404 = {404: {"description": "detail = {code: STOCK_NOT_FOUND | NO_PRICE_DATA, message}"}}
 
 
 def _not_found(exc: LookupError) -> HTTPException:
-    return HTTPException(status.HTTP_404_NOT_FOUND, str(exc))
+    code = "NO_PRICE_DATA" if isinstance(exc, NoPriceDataError) else "STOCK_NOT_FOUND"
+    return HTTPException(status.HTTP_404_NOT_FOUND, {"code": code, "message": str(exc)})
+
+
+def _group_tickers(db: Session, group: str) -> list[str]:
+    if group.upper() != "VN30":
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Hiện chỉ hỗ trợ nhóm VN30")
+    return list(db.scalars(select(Stock.ticker).where(Stock.is_vn30.is_(True)).order_by(Stock.ticker)))
 
 
 @router.get("/search", response_model=StandardResponse[list[StockSearchItem]])
@@ -38,7 +44,52 @@ def search_stocks(
     return StandardResponse(data=items, message=f"{len(items)} kết quả")
 
 
-@router.get("/{ticker}/history", response_model=StandardResponse[ChartDataResponse])
+@router.get("/quotes", response_model=StandardResponse[list[StockQuote]])
+def quotes(
+    tickers: str | None = Query(None, description="Danh sách mã, phân tách bằng dấu phẩy (tối đa 50)"),
+    group: str | None = Query(None, description="Hoặc lấy cả nhóm: VN30"),
+    db: Session = Depends(get_db),
+) -> StandardResponse[list[StockQuote]]:
+    """Giá đóng cửa gần nhất và % thay đổi cho nhiều mã (watchlist, bảng giá)."""
+    if group:
+        wanted = _group_tickers(db, group)
+    elif tickers:
+        wanted = list(dict.fromkeys(t.strip().upper() for t in tickers.split(",") if t.strip()))[:50]
+    else:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Cần tham số tickers hoặc group")
+
+    stocks = {s.ticker: s for s in StockRepository(db).get_by_tickers(wanted)}
+    latest = PriceRepository(db).get_latest_quotes([s.id for s in stocks.values()])
+    items = []
+    for t in wanted:
+        stock = stocks.get(t)
+        points = latest.get(stock.id, []) if stock else []
+        close = points[0][1] if points else None
+        prev = points[1][1] if len(points) > 1 else None
+        items.append(
+            StockQuote(
+                ticker=t,
+                short_name=stock.short_name if stock else None,
+                close=close,
+                change=round(close - prev, 2) if close is not None and prev else None,
+                change_pct=round((close / prev - 1) * 100, 2) if close is not None and prev else None,
+                as_of=points[0][0] if points else None,
+            )
+        )
+    return StandardResponse(data=items)
+
+
+@router.get("/screener", response_model=StandardResponse[list[ScreenerItem]])
+def screener(
+    group: Literal["VN30"] = Query("VN30"),
+    db: Session = Depends(get_db),
+) -> StandardResponse[list[ScreenerItem]]:
+    """Xếp hạng cơ hội đầu tư trong nhóm theo điểm tổng hợp (cache theo phiên giao dịch mới nhất)."""
+    items = StockAnalysisService(db).screener(_group_tickers(db, group))
+    return StandardResponse(data=[ScreenerItem(**i) for i in items], message=f"{len(items)} mã")
+
+
+@router.get("/{ticker}/history", response_model=StandardResponse[ChartDataResponse], responses=ERROR_404)
 def price_history(
     ticker: str,
     limit: int = Query(250, ge=1, le=2000, description="Số phiên gần nhất"),
@@ -52,7 +103,7 @@ def price_history(
     return StandardResponse(data=ChartDataResponse(**data))
 
 
-@router.get("/{ticker}/dashboard", response_model=StandardResponse[DashboardResponse])
+@router.get("/{ticker}/dashboard", response_model=StandardResponse[DashboardResponse], responses=ERROR_404)
 def dashboard(ticker: str, db: Session = Depends(get_db)) -> StandardResponse[DashboardResponse]:
     """Tổng hợp phân tích kỹ thuật + cơ bản + khuyến nghị MUA / NẮM GIỮ / BÁN."""
     try:
@@ -62,12 +113,12 @@ def dashboard(ticker: str, db: Session = Depends(get_db)) -> StandardResponse[Da
     return StandardResponse(data=DashboardResponse(**data))
 
 
-@router.get("/{ticker}/financials", response_model=StandardResponse[list[dict[str, Any]]])
+@router.get("/{ticker}/financials", response_model=StandardResponse[list[FinancialPeriod]], responses=ERROR_404)
 def financials(
     ticker: str,
-    period: str = Query("year", pattern="^(year|quarter)$"),
+    period: Literal["year", "quarter"] = Query("year"),
     db: Session = Depends(get_db),
-) -> StandardResponse[list[dict[str, Any]]]:
+) -> StandardResponse[list[FinancialPeriod]]:
     """Chuỗi chỉ số tài chính theo năm hoặc quý (đơn vị: tỷ đồng, %, lần)."""
     try:
         stock = StockAnalysisService(db).get_stock(ticker)
@@ -75,12 +126,9 @@ def financials(
         raise _not_found(exc) from exc
     rows = FinancialRepository(db).get_periods(stock.id, quarterly=period == "quarter")
     data = [
-        {
-            "year": r.year,
-            "quarter": r.quarter,
-            **{f: getattr(r, f) for f in FINANCIAL_FIELDS},
-            "quality_warnings": (r.raw_data or {}).get("quality_warnings", []),
-        }
+        FinancialPeriod.model_validate(r, from_attributes=True).model_copy(
+            update={"quality_warnings": (r.raw_data or {}).get("quality_warnings", [])}
+        )
         for r in rows
     ]
     return StandardResponse(data=data, message=f"{len(data)} kỳ")
