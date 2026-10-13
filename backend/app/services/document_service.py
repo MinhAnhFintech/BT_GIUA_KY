@@ -28,6 +28,8 @@ logger = logging.getLogger(__name__)
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 MINABLE = {dc.Category.FINANCIAL_STATEMENT, dc.Category.ANNUAL_REPORT}
 NOT_SUMMABLE = ("eps_basic_vnd", "eps_diluted_vnd")
+# BCTN scan dài nhất ~1,5 giờ OCR; quá 6 giờ vẫn PROCESSING coi như máy kia đã dừng giữa chừng
+CLAIM_TIMEOUT_HOURS = 6
 
 
 class DocumentService:
@@ -95,6 +97,9 @@ class DocumentService:
             for doc in self.select_targets(stock.id):
                 if not force and doc.status == ExtractionStatus.COMPLETED and self._is_current(doc):
                     continue
+                if not self._claim(doc.id, allow_completed=True):
+                    logger.info("%s: '%s' đang được máy khác bóc tách, bỏ qua", ticker, doc.title)
+                    continue
                 try:
                     self.mine_document(doc.id)
                     report.rows += 1
@@ -105,6 +110,31 @@ class DocumentService:
         logger.info("Bóc tách tài liệu xong: %d mã, %d tài liệu, lỗi=%d (%.0fs)",
                     report.processed, report.rows, len(report.failed), report.duration_s)
         return report
+
+    def _claim(self, document_id: int, allow_completed: bool) -> bool:
+        """Nhận việc nguyên tử khi nhiều máy dùng chung DB: chỉ một máy đổi được trạng thái sang PROCESSING.
+
+        Việc PROCESSING/PENDING quá CLAIM_TIMEOUT (máy kia bị tắt giữa chừng) được nhận lại.
+        """
+        from sqlalchemy import text
+
+        row = self.db.execute(
+            text(
+                """
+                UPDATE company_documents
+                SET status = 'PROCESSING', error_message = NULL, updated_at = now()
+                WHERE id = :id AND (
+                    status IS NULL OR status = 'FAILED'
+                    OR (:allow_completed AND status = 'COMPLETED')
+                    OR (status IN ('PROCESSING', 'PENDING') AND updated_at < now() - make_interval(hours => :hours))
+                )
+                RETURNING id
+                """
+            ),
+            {"id": document_id, "allow_completed": allow_completed, "hours": CLAIM_TIMEOUT_HOURS},
+        ).first()
+        self.db.commit()
+        return row is not None
 
     @staticmethod
     def _is_current(doc: CompanyDocument) -> bool:

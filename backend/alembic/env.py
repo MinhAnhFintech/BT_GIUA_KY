@@ -12,7 +12,8 @@ from app.models import Base
 # access to the values within the .ini file in use.
 config = context.config
 # Lấy chuỗi kết nối từ settings (.env) thay vì ghi cứng trong alembic.ini
-config.set_main_option("sqlalchemy.url", settings.DATABASE_URL)
+# ConfigParser coi "%" là cú pháp nội suy -> phải escape (mật khẩu đã URL-encode như "%2A" sẽ lỗi nếu không)
+config.set_main_option("sqlalchemy.url", settings.DATABASE_URL.replace("%", "%%"))
 
 # Interpret the config file for Python logging.
 # This line sets up loggers basically.

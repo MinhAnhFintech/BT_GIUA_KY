@@ -29,7 +29,11 @@ services:
       - path: ./backend/.env
         required: false
     environment:
-      DATABASE_URL: postgresql+psycopg2://postgres:postgres@db:5432/stock_analysis_db
+      # DB dùng chung (Supabase...): khai báo SHARED_DATABASE_URL trong file .env ở thư mục gốc (không commit).
+      # Không khai báo -> dùng Postgres trong Docker như cũ
+      DATABASE_URL: ${SHARED_DATABASE_URL:-postgresql+psycopg2://postgres:postgres@db:5432/stock_analysis_db}
+      # Nhiều máy dùng chung DB: chỉ MỘT máy chạy lịch tự động (tin tức, giá...), các máy khác đặt false
+      SCHEDULER_ENABLED: ${SCHEDULER_ENABLED:-true}
       CORS_ORIGINS: '["http://localhost:3000","http://127.0.0.1:3000"]'
     depends_on:
       db:
