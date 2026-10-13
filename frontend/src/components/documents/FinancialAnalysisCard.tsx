@@ -1,4 +1,6 @@
-import { AlertTriangle, BadgeCheck, CircleSlash, ExternalLink, FileWarning, Info, ScanText, ShieldCheck, XCircle } from "lucide-react";
+"use client";
+
+import { AlertTriangle, BadgeCheck, CircleSlash, ExternalLink, FileWarning, Info, ScanText, ShieldCheck, XCircle, FileText } from "lucide-react";
 
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -6,14 +8,14 @@ import type { FinancialAnalysis, IncomeLine } from "@/lib/api";
 import { formatBillion, formatNumber, formatPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-/** Ý kiến kiểm toán: icon + chữ (không chỉ dựa vào màu). */
+/** Ý kiến kiểm toán: icon + màu chữ nhận diện chuẩn */
 const OPINION = {
-  UNMODIFIED: { icon: ShieldCheck, tone: "text-up-text" },
-  QUALIFIED: { icon: AlertTriangle, tone: "text-warn-text" },
-  ADVERSE: { icon: XCircle, tone: "text-down-text" },
-  DISCLAIMER: { icon: XCircle, tone: "text-down-text" },
-  NOT_AUDITED: { icon: CircleSlash, tone: "text-muted-foreground" },
-  UNKNOWN: { icon: FileWarning, tone: "text-muted-foreground" },
+  UNMODIFIED: { icon: ShieldCheck, tone: "text-emerald-600 dark:text-emerald-400 border-emerald-500/30 bg-emerald-500/10" },
+  QUALIFIED: { icon: AlertTriangle, tone: "text-amber-600 dark:text-amber-400 border-amber-500/30 bg-amber-500/10" },
+  ADVERSE: { icon: XCircle, tone: "text-rose-600 dark:text-rose-400 border-rose-500/30 bg-rose-500/10" },
+  DISCLAIMER: { icon: XCircle, tone: "text-rose-600 dark:text-rose-400 border-rose-500/30 bg-rose-500/10" },
+  NOT_AUDITED: { icon: CircleSlash, tone: "text-slate-500 border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800" },
+  UNKNOWN: { icon: FileWarning, tone: "text-slate-500 border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800" },
 } as const;
 
 const money = (line: IncomeLine, v: number | null | undefined) =>
@@ -27,6 +29,8 @@ function change(current: number | null | undefined, previous: number | null | un
 export function FinancialAnalysisCard({ analysis }: { analysis: FinancialAnalysis }) {
   const { document: doc, audit, income_statement: income } = analysis;
   const opinion = OPINION[audit.opinion];
+  const OpinionIcon = opinion.icon;
+  
   const recon = new Map((income?.reconciliation ?? []).map((r) => [r.key, r]));
   const checks = income?.checks ?? [];
   const checksOk = checks.filter((c) => c.ok).length;
@@ -34,69 +38,96 @@ export function FinancialAnalysisCard({ analysis }: { analysis: FinancialAnalysi
   const compared = income?.reconciliation?.length ?? 0;
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">{doc.title}</CardTitle>
-        <CardDescription>
-          {analysis.page_count} trang
-          {analysis.ocr_pages.length > 0 && ` · OCR ${analysis.ocr_pages.length} trang scan (tr. ${analysis.ocr_pages.join(", ")})`}
-          {income && ` · KQKD trang ${income.page}${income.last_page ? `–${income.last_page}` : ""}, mẫu ${income.template_name}`}
-        </CardDescription>
-        <CardAction>
-          <a href={doc.url} target="_blank" rel="noopener noreferrer"
-             className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground hover:underline">
-            PDF gốc <ExternalLink className="size-3" aria-hidden />
-          </a>
-        </CardAction>
+    <Card className="border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 shadow-none">
+      <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800/80">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <CardTitle className="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+              <FileText className="size-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+              {doc.title}
+            </CardTitle>
+            <CardDescription className="text-xs text-slate-500 mt-1">
+              {analysis.page_count} trang
+              {analysis.ocr_pages.length > 0 && ` · OCR ${analysis.ocr_pages.length} trang scan (tr. ${analysis.ocr_pages.join(", ")})`}
+              {income && ` · KQKD trang ${income.page}${income.last_page ? `–${income.last_page}` : ""}, mẫu ${income.template_name}`}
+            </CardDescription>
+          </div>
+          <CardAction>
+            <a
+              href={doc.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            >
+              PDF gốc <ExternalLink className="size-3" aria-hidden />
+            </a>
+          </CardAction>
+        </div>
       </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        {/* Kiểm toán */}
-        <section className="flex flex-col gap-1.5 rounded-lg border p-3">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className={cn("inline-flex items-center gap-1.5 text-sm font-semibold", opinion.tone)}>
-              <opinion.icon className="size-4" aria-hidden />
+
+      <CardContent className="flex flex-col gap-4 pt-4">
+        {/* 1. KHỐI Ý KIẾN KIỂM TOÁN NỔI BẬT */}
+        <section className="flex flex-col gap-2 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-900/30 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className={cn("inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-extrabold tracking-tight", opinion.tone)}>
+              <OpinionIcon className="size-4" aria-hidden />
               {audit.opinion === "NOT_AUDITED" ? audit.opinion_label : `Ý kiến kiểm toán: ${audit.opinion_label}`}
             </span>
-            {audit.auditor && <span className="text-xs text-muted-foreground">Kiểm toán: {audit.auditor}</span>}
-            {audit.pages.length > 0 && <span className="text-xs text-muted-foreground">tr. {audit.pages.join(", ")}</span>}
+            <div className="flex items-center gap-3 text-xs font-semibold text-slate-500 dark:text-slate-400">
+              {audit.auditor && <span>Đơn vị: <strong className="text-slate-800 dark:text-slate-200">{audit.auditor}</strong></span>}
+              {audit.pages.length > 0 && <span>(tr. {audit.pages.join(", ")})</span>}
+            </div>
           </div>
-          {audit.excerpt && <p className="text-xs leading-relaxed text-muted-foreground">“{audit.excerpt}”</p>}
-          {audit.emphasis_of_matter && (
-            <p className="flex items-start gap-1.5 rounded-md bg-muted/60 p-2 text-xs leading-relaxed">
-              <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-              <span>
-                <span className="font-medium">Vấn đề cần nhấn mạnh: </span>
-                {audit.emphasis_of_matter}
-              </span>
+
+          {audit.excerpt && (
+            <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300 italic border-l-2 border-slate-300 dark:border-slate-700 pl-2.5 py-0.5 mt-1">
+              “{audit.excerpt}”
             </p>
+          )}
+
+          {audit.emphasis_of_matter && (
+            <div className="flex items-start gap-2 rounded-lg border border-amber-200/80 dark:border-amber-900/40 bg-amber-50/50 dark:bg-amber-950/20 p-2.5 text-xs text-amber-900 dark:text-amber-200 mt-1">
+              <Info className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
+              <div className="leading-relaxed">
+                <span className="font-extrabold text-amber-800 dark:text-amber-300">Vấn đề cần nhấn mạnh: </span>
+                {audit.emphasis_of_matter}
+              </div>
+            </div>
           )}
         </section>
 
-        {/* KQKD đọc từ PDF + đối chiếu */}
+        {/* 2. KHỐI KQKD ĐỌC TỪ PDF + ĐỐI CHIẾU DỮ LIỆU */}
         {income ? (
-          <section className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-              <span className={cn("inline-flex items-center gap-1", checksOk === checks.length ? "text-up-text" : "text-warn-text")}>
-                {checksOk === checks.length ? <BadgeCheck className="size-3.5" aria-hidden /> : <AlertTriangle className="size-3.5" aria-hidden />}
-                Kiểm tra số học {checksOk}/{checks.length}
-              </span>
-              {compared > 0 && (
-                <span className={cn("inline-flex items-center gap-1", matched === compared ? "text-up-text" : "text-warn-text")}>
-                  {matched === compared ? <BadgeCheck className="size-3.5" aria-hidden /> : <AlertTriangle className="size-3.5" aria-hidden />}
-                  Khớp dữ liệu hệ thống {matched}/{compared} chỉ tiêu
+          <section className="flex flex-col gap-3">
+            {/* Thanh thông số kiểm tra nhanh */}
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold border-b border-slate-100 dark:border-slate-800/80 pb-2">
+              <div className="flex items-center gap-4">
+                <span className={cn("inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border", checksOk === checks.length ? "text-emerald-700 bg-emerald-50 border-emerald-200 dark:text-emerald-300 dark:bg-emerald-950/50" : "text-amber-700 bg-amber-50 border-amber-200 dark:text-amber-300 dark:bg-amber-950/50")}>
+                  {checksOk === checks.length ? <BadgeCheck className="size-3.5" aria-hidden /> : <AlertTriangle className="size-3.5" aria-hidden />}
+                  Kiểm tra số học: {checksOk}/{checks.length}
                 </span>
-              )}
-              {analysis.reference_note && <span className="text-muted-foreground">{analysis.reference_note}</span>}
+
+                {compared > 0 && (
+                  <span className={cn("inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border", matched === compared ? "text-emerald-700 bg-emerald-50 border-emerald-200 dark:text-emerald-300 dark:bg-emerald-950/50" : "text-amber-700 bg-amber-50 border-amber-200 dark:text-amber-300 dark:bg-amber-950/50")}>
+                    {matched === compared ? <BadgeCheck className="size-3.5" aria-hidden /> : <AlertTriangle className="size-3.5" aria-hidden />}
+                    Đối chiếu VCI: {matched}/{compared}
+                  </span>
+                )}
+              </div>
+
+              {analysis.reference_note && <span className="text-slate-400 font-normal italic text-[11px]">{analysis.reference_note}</span>}
             </div>
-            <div className="overflow-x-auto rounded-md border">
-              <Table className="tabular-nums">
+
+            {/* Bảng KQKD đối chiếu */}
+            <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950">
+              <Table className="tabular-nums text-xs">
                 <TableHeader>
-                  <TableRow>
-                    <TableHead>Chỉ tiêu</TableHead>
-                    <TableHead className="text-right">Kỳ này</TableHead>
-                    <TableHead className="text-right">Cùng kỳ</TableHead>
-                    <TableHead className="text-right">+/−</TableHead>
-                    <TableHead>Đối chiếu VCI</TableHead>
+                  <TableRow className="border-b-2 border-slate-200 dark:border-slate-800">
+                    <TableHead className="font-extrabold text-slate-900 dark:text-slate-100">Chỉ tiêu tài chính</TableHead>
+                    <TableHead className="text-right font-extrabold text-slate-900 dark:text-slate-100 min-w-[100px]">Kỳ này</TableHead>
+                    <TableHead className="text-right font-extrabold text-slate-900 dark:text-slate-100 min-w-[100px]">Cùng kỳ</TableHead>
+                    <TableHead className="text-right font-extrabold text-slate-900 dark:text-slate-100 min-w-[80px]">+/−</TableHead>
+                    <TableHead className="font-extrabold text-slate-900 dark:text-slate-100 min-w-[140px]">Đối chiếu VCI</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -104,24 +135,34 @@ export function FinancialAnalysisCard({ analysis }: { analysis: FinancialAnalysi
                     const r = recon.get(line.key);
                     const pct = change(line.current, line.previous);
                     return (
-                      <TableRow key={line.key}>
+                      <TableRow key={line.key} className="hover:bg-slate-50/50 dark:hover:bg-slate-900/40 border-t border-slate-100 dark:border-slate-800/50">
                         <TableCell className="max-w-64">
-                          <span className="font-medium">{line.label}</span>
-                          {line.printed_code && <span className="ml-1 text-xs text-muted-foreground">(mã {line.printed_code})</span>}
+                          <span className="font-bold text-slate-900 dark:text-slate-100">{line.label}</span>
+                          {line.printed_code && <span className="ml-1.5 text-[10px] font-semibold text-slate-400">(Mã {line.printed_code})</span>}
                         </TableCell>
-                        <TableCell className="text-right whitespace-nowrap">{money(line, line.current)}</TableCell>
-                        <TableCell className="text-right whitespace-nowrap text-muted-foreground">{money(line, line.previous)}</TableCell>
-                        <TableCell className={cn("text-right whitespace-nowrap", pct == null ? "text-muted-foreground" : pct >= 0 ? "text-up-text" : "text-down-text")}>
+                        <TableCell className="text-right font-extrabold whitespace-nowrap text-slate-900 dark:text-white">{money(line, line.current)}</TableCell>
+                        <TableCell className="text-right whitespace-nowrap text-slate-500 dark:text-slate-400 font-medium">{money(line, line.previous)}</TableCell>
+                        <TableCell
+                          className={cn(
+                            "text-right whitespace-nowrap font-bold",
+                            pct == null ? "text-slate-400" : pct >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
+                          )}
+                        >
                           {pct == null ? "—" : `${pct >= 0 ? "▲" : "▼"} ${formatPercent(Math.abs(pct), 1)}`}
                         </TableCell>
                         <TableCell className="whitespace-nowrap text-xs">
                           {!r ? (
-                            <span className="text-muted-foreground">—</span>
+                            <span className="text-slate-400">—</span>
                           ) : r.match ? (
-                            <span className="inline-flex items-center gap-1 text-up-text"><BadgeCheck className="size-3.5" aria-hidden />khớp</span>
+                            <span className="inline-flex items-center gap-1 font-bold text-emerald-600 dark:text-emerald-400">
+                              <BadgeCheck className="size-3.5" aria-hidden /> Khớp
+                            </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-warn-text" title={`VCI: ${money(line, r.reference)}`}>
-                              <AlertTriangle className="size-3.5" aria-hidden />lệch {formatNumber(r.diff_pct, 2)}% (VCI {money(line, Math.abs(r.reference))})
+                            <span
+                              className="inline-flex items-center gap-1 font-bold text-amber-600 dark:text-amber-400"
+                              title={`VCI: ${money(line, r.reference)}`}
+                            >
+                              <AlertTriangle className="size-3.5" aria-hidden /> Lệch {formatNumber(r.diff_pct, 2)}%
                             </span>
                           )}
                         </TableCell>
@@ -131,15 +172,19 @@ export function FinancialAnalysisCard({ analysis }: { analysis: FinancialAnalysi
                 </TableBody>
               </Table>
             </div>
+
+            {/* Chi tiết kiểm tra công thức số học */}
             {checks.length > 0 && (
-              <details className="text-xs">
-                <summary className="cursor-pointer text-muted-foreground">Chi tiết kiểm tra số học</summary>
-                <ul className="mt-1 flex flex-col gap-0.5 pl-1">
+              <details className="text-xs group">
+                <summary className="cursor-pointer font-bold text-slate-500 hover:text-slate-900 dark:hover:text-slate-200 transition-colors py-1">
+                  ► Chi tiết kiểm tra tính đúng đắn của số liệu cộng trừ ({checksOk}/{checks.length})
+                </summary>
+                <ul className="mt-2 flex flex-col gap-1.5 pl-3 border-l-2 border-slate-200 dark:border-slate-800">
                   {checks.map((c) => (
-                    <li key={c.formula} className={cn("inline-flex items-center gap-1", c.ok ? "text-up-text" : "text-warn-text")}>
-                      {c.ok ? <BadgeCheck className="size-3.5" aria-hidden /> : <AlertTriangle className="size-3.5" aria-hidden />}
-                      <span className="text-foreground">{c.formula}</span>
-                      {!c.ok && <span className="tabular-nums">(tính được {formatBillion(c.expected / 1e9)}, báo cáo ghi {formatBillion(c.actual / 1e9)})</span>}
+                    <li key={c.formula} className={cn("flex items-center gap-2 text-xs", c.ok ? "text-slate-700 dark:text-slate-300" : "text-amber-600 dark:text-amber-400 font-bold")}>
+                      {c.ok ? <BadgeCheck className="size-3.5 text-emerald-600" aria-hidden /> : <AlertTriangle className="size-3.5 text-amber-500" aria-hidden />}
+                      <span className="font-mono">{c.formula}</span>
+                      {!c.ok && <span className="tabular-nums font-normal text-slate-500">(Tính toán: {formatBillion(c.expected / 1e9)}, BCTC ghi: {formatBillion(c.actual / 1e9)})</span>}
                     </li>
                   ))}
                 </ul>
@@ -147,22 +192,30 @@ export function FinancialAnalysisCard({ analysis }: { analysis: FinancialAnalysi
             )}
           </section>
         ) : (
-          <p className="text-sm text-muted-foreground">Chưa đọc được bảng kết quả kinh doanh từ PDF này.</p>
+          <p className="text-xs text-slate-400 italic p-3 rounded-lg border border-dashed border-slate-200 dark:border-slate-800 text-center">
+            Chưa bóc tách được bảng Kết quả kinh doanh từ file PDF này.
+          </p>
         )}
 
+        {/* 3. KHỐI CẢNH BÁO MÔ HÌNH */}
         {analysis.warnings.length > 0 && (
-          <ul className="flex flex-col gap-1 text-xs text-warn-text">
-            {analysis.warnings.map((w) => (
-              <li key={w} className="flex items-start gap-1.5">
-                <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-                <span>{w}</span>
-              </li>
-            ))}
-          </ul>
+          <div className="rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50/40 dark:bg-amber-950/20 p-3 text-xs space-y-1.5">
+            <div className="font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+              <AlertTriangle className="size-4 shrink-0 text-amber-600" aria-hidden />
+              Lưu ý & Cảnh báo từ mô hình bóc tách BCTC:
+            </div>
+            <ul className="flex flex-col gap-1 text-slate-700 dark:text-slate-300 pl-5 list-disc">
+              {analysis.warnings.map((w) => (
+                <li key={w}>{w}</li>
+              ))}
+            </ul>
+          </div>
         )}
+
         {analysis.ocr_pages.length > 0 && (
-          <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
-            <ScanText className="size-3" aria-hidden /> Bản scan được đọc bằng OCR (EasyOCR qua vn-annual-report-miner); số liệu đã qua kiểm tra số học và đối chiếu ở trên.
+          <p className="flex items-center gap-1.5 text-[11px] text-slate-400 pt-1 border-t border-slate-100 dark:border-slate-800/80">
+            <ScanText className="size-3.5 shrink-0 text-indigo-500" aria-hidden />
+            Bản scan được đọc bằng mô hình OCR chuyên dụng; dữ liệu đã qua kiểm tra tính đúng đắn và đối chiếu tự động.
           </p>
         )}
       </CardContent>

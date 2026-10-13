@@ -1,6 +1,6 @@
 "use client";
 
-import { CandlestickChart, LayoutDashboard, Menu, X } from "lucide-react";
+import { CandlestickChart, LayoutDashboard, Menu, X, ChevronRight, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useState } from "react";
@@ -20,20 +20,26 @@ function HomeLink({ active, onNavigate }: { active: boolean; onNavigate: () => v
       href="/"
       onClick={onNavigate}
       className={cn(
-        "flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-sidebar-accent",
-        active && "bg-sidebar-accent font-medium",
+        "flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-semibold transition-all group",
+        active
+          ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/20"
+          : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white"
       )}
     >
-      <LayoutDashboard className="size-4" aria-hidden />
-      Cơ hội đầu tư VN30
+      <div className="flex items-center gap-3">
+        <LayoutDashboard className="size-4" aria-hidden />
+        <span>Cơ hội đầu tư VN30</span>
+      </div>
+      <ChevronRight
+        className={cn(
+          "size-4 transition-transform group-hover:translate-x-0.5",
+          active ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+        )}
+      />
     </Link>
   );
 }
 
-/**
- * usePathname chỉ dùng để tô sáng mục đang mở. Với cacheComponents, đọc pathname dưới route động
- * phải nằm trong Suspense -> fallback là chính menu đó (không tô sáng) để layout vẫn prerender được.
- */
 function ActiveHomeLink({ onNavigate }: { onNavigate: () => void }) {
   return <HomeLink active={usePathname() === "/"} onNavigate={onNavigate} />;
 }
@@ -47,48 +53,79 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const closeMobile = () => setMobileOpen(false);
 
   const sidebar = (
-    <div className="flex h-full flex-col">
-      <Link href="/" onClick={closeMobile} className="flex h-14 items-center gap-2 px-4 font-semibold">
-        <CandlestickChart className="size-5 text-series-1" aria-hidden />
-        <span>StockLens VN</span>
-      </Link>
-      <Separator />
-      <nav className="p-2">
-        <Suspense fallback={<HomeLink active={false} onNavigate={closeMobile} />}>
-          <ActiveHomeLink onNavigate={closeMobile} />
-        </Suspense>
-      </nav>
-      <Separator />
-      <ScrollArea className="min-h-0 flex-1 p-2">
-        <Suspense fallback={<Watchlist activePath={null} onNavigate={closeMobile} />}>
-          <ActiveWatchlist onNavigate={closeMobile} />
-        </Suspense>
-      </ScrollArea>
-      <p className="border-t p-3 text-[11px] leading-snug text-muted-foreground">
-        Dữ liệu: vnstock (VCI). Giá điều chỉnh, đơn vị đồng. Chỉ mang tính tham khảo.
-      </p>
+    <div className="flex h-full flex-col justify-between bg-slate-50/70 dark:bg-slate-900/80 backdrop-blur-xl">
+      <div>
+        {/* LOGO THƯƠNG HIỆU */}
+        <Link
+          href="/"
+          onClick={closeMobile}
+          className="flex h-16 items-center gap-3 px-5 border-b border-slate-200/60 dark:border-slate-800"
+        >
+          <div className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 text-white shadow-md shadow-indigo-500/20">
+            <CandlestickChart className="size-5" aria-hidden />
+          </div>
+          <div>
+            <span className="font-extrabold text-base tracking-tight bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 bg-clip-text text-transparent">
+              StockLens VN
+            </span>
+            <div className="flex items-center gap-1 text-[10px] text-slate-400 font-semibold tracking-wider uppercase">
+              <Sparkles className="size-2.5 text-amber-500" />
+              VN30 Analytics
+            </div>
+          </div>
+        </Link>
+
+        {/* MENU CHÍNH */}
+        <nav className="p-3">
+          <Suspense fallback={<HomeLink active={false} onNavigate={closeMobile} />}>
+            <ActiveHomeLink onNavigate={closeMobile} />
+          </Suspense>
+        </nav>
+
+        <div className="px-3">
+          <Separator className="bg-slate-200/60 dark:bg-slate-800" />
+        </div>
+
+        {/* DANH SÁCH THEO DÕI */}
+        <ScrollArea className="h-[calc(100vh-220px)] p-3">
+          <Suspense fallback={<Watchlist activePath={null} onNavigate={closeMobile} />}>
+            <ActiveWatchlist onNavigate={closeMobile} />
+          </Suspense>
+        </ScrollArea>
+      </div>
+
+      {/* FOOTER BÊN DƯỚI */}
+      <div className="p-3 border-t border-slate-200/60 dark:border-slate-800 bg-slate-100/50 dark:bg-slate-900/50">
+        <p className="text-[10px] leading-snug text-slate-400 text-center font-medium">
+          Dữ liệu: <span className="font-semibold text-slate-600 dark:text-slate-300">vnstock (VCI)</span>
+          <br />
+          Giá điều chỉnh · Đơn vị đồng
+        </p>
+      </div>
     </div>
   );
 
   return (
-    <div className="flex min-h-screen">
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 border-r bg-sidebar text-sidebar-foreground lg:block">
+    <div className="flex min-h-screen bg-slate-100/40 dark:bg-slate-950">
+      {/* SIDEBAR DESKTOP */}
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 border-r border-slate-200/80 dark:border-slate-800 z-40 lg:block">
         {sidebar}
       </aside>
 
+      {/* MOBILE MENU BACKDROP */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden">
+        <div className="fixed inset-0 z-50 lg:hidden">
           <button
             type="button"
-            className="absolute inset-0 bg-black/40"
+            className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity"
             aria-label="Đóng menu"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="absolute inset-y-0 left-0 w-72 border-r bg-sidebar shadow-xl">
+          <aside className="absolute inset-y-0 left-0 w-72 border-r border-slate-200 dark:border-slate-800 bg-background shadow-2xl">
             <Button
               variant="ghost"
               size="icon"
-              className="absolute top-3 right-2"
+              className="absolute top-3.5 right-3 z-10 rounded-full"
               onClick={() => setMobileOpen(false)}
               aria-label="Đóng menu"
             >
@@ -99,22 +136,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
+      {/* NỘI DUNG CHÍNH (HEADER + MAIN) */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/85 px-4 backdrop-blur">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 px-4 md:px-6 backdrop-blur-md">
           <Button
             variant="ghost"
             size="icon"
-            className="lg:hidden"
+            className="lg:hidden rounded-xl"
             onClick={() => setMobileOpen(true)}
             aria-label="Mở danh sách theo dõi"
           >
-            <Menu className="size-4" />
+            <Menu className="size-5" />
           </Button>
-          <SearchBar />
-          <div className="ml-auto">
+
+          <div className="flex-1 max-w-md">
+            <SearchBar />
+          </div>
+
+          <div className="ml-auto flex items-center gap-2">
             <ThemeToggle />
           </div>
         </header>
+
         <main className="flex-1">{children}</main>
       </div>
     </div>

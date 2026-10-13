@@ -82,7 +82,7 @@ export const stockApi = {
   quotes: (tickers: string[]) => get<StockQuote[]>("/stocks/quotes", { tickers: tickers.join(",") }),
   groupQuotes: (group = "VN30") => get<StockQuote[]>("/stocks/quotes", { group }),
   screener: (group = "VN30") => get<ScreenerItem[]>("/stocks/screener", { group }),
-  history: (ticker: string, limit = 700) => get<ChartData>(`/stocks/${ticker}/history`, { limit, indicators: true }),
+  history: (ticker: string, limit = 2000) => get<ChartData>(`/stocks/${ticker}/history`, { limit, indicators: true }),
   dashboard: (ticker: string) => get<Dashboard>(`/stocks/${ticker}/dashboard`),
   financials: (ticker: string, period: "year" | "quarter") =>
     get<FinancialPeriod[]>(`/stocks/${ticker}/financials`, { period }),

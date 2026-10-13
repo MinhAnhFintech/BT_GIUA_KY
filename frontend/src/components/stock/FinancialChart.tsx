@@ -42,7 +42,7 @@ export function FinancialChart({ ticker }: { ticker: string }) {
   const axis = { stroke: c["chart-axis"], fontSize: 11, tickLine: false, axisLine: false } as const;
 
   return (
-    <Card>
+    <Card className="border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 shadow-none">
       <CardHeader>
         <CardTitle>Kết quả kinh doanh</CardTitle>
         <CardDescription>
@@ -62,7 +62,7 @@ export function FinancialChart({ ticker }: { ticker: string }) {
           <Skeleton className="h-64 w-full" />
         ) : (
           <>
-            {/* Legend: 2 chuỗi -> luôn có chú giải, khoá màu dạng ô vuông (giống hình cột) */}
+            {/* Legend */}
             <div className="flex gap-4 text-xs text-muted-foreground">
               {SERIES.map((s) => (
                 <span key={s.key} className="inline-flex items-center gap-1.5">
@@ -114,30 +114,48 @@ export function FinancialChart({ ticker }: { ticker: string }) {
               </ResponsiveContainer>
             </div>
 
-            {/* Bảng số liệu đi kèm biểu đồ: mọi giá trị đọc được không cần hover */}
-            <div className="overflow-x-auto rounded-md border">
-              <Table className="tabular-nums">
+            {/* Bảng số liệu xen kẽ 2 màu dòng (Style Excel Table) */}
+            <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+              <Table className="tabular-nums text-xs">
                 <TableHeader>
-                  <TableRow>
-                    <TableHead className="sticky left-0 bg-background">Chỉ tiêu</TableHead>
+                  <TableRow className="bg-slate-100/80 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
+                    <TableHead className="sticky left-0 z-10 bg-slate-100 dark:bg-slate-900 font-bold text-slate-700 dark:text-slate-200">
+                      Chỉ tiêu
+                    </TableHead>
                     {rows.map((p) => (
-                      <TableHead key={label(p)} className="text-right">
+                      <TableHead key={label(p)} className="text-right font-bold text-slate-700 dark:text-slate-200">
                         {label(p)}
                       </TableHead>
                     ))}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {ROWS.map((r) => (
-                    <TableRow key={r.key}>
-                      <TableCell className="sticky left-0 bg-background font-medium whitespace-nowrap">{r.label}</TableCell>
-                      {rows.map((p) => (
-                        <TableCell key={label(p)} className="text-right whitespace-nowrap">
-                          {r.fmt(p[r.key] as number | null)}
+                  {ROWS.map((r, index) => {
+                    const isEven = index % 2 === 0;
+                    return (
+                      <TableRow
+                        key={r.key}
+                        className={cn(
+                          "transition-colors hover:bg-indigo-50/50 dark:hover:bg-indigo-950/30",
+                          isEven ? "bg-white dark:bg-slate-950" : "bg-slate-50/80 dark:bg-slate-900/40"
+                        )}
+                      >
+                        <TableCell
+                          className={cn(
+                            "sticky left-0 z-10 font-medium whitespace-nowrap border-r border-slate-100 dark:border-slate-800/60",
+                            isEven ? "bg-white dark:bg-slate-950" : "bg-slate-50 dark:bg-slate-900"
+                          )}
+                        >
+                          {r.label}
                         </TableCell>
-                      ))}
-                    </TableRow>
-                  ))}
+                        {rows.map((p) => (
+                          <TableCell key={label(p)} className="text-right whitespace-nowrap">
+                            {r.fmt(p[r.key] as number | null)}
+                          </TableCell>
+                        ))}
+                      </TableRow>
+                    );
+                  })}
                 </TableBody>
               </Table>
             </div>

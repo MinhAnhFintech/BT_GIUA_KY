@@ -57,7 +57,7 @@ export function SearchBar({ className }: { className?: string }) {
       e.preventDefault();
       const pick = results[active];
       if (pick && !pending) go(pick.ticker);
-      else if (TICKER_PATTERN.test(query.trim())) go(query.trim()); // gõ đúng mã thì đi luôn, không cần chờ gợi ý
+      else if (TICKER_PATTERN.test(query.trim())) go(query.trim());
     } else if (e.key === "Escape") {
       setOpen(false);
       inputRef.current?.blur();
@@ -68,7 +68,7 @@ export function SearchBar({ className }: { className?: string }) {
 
   return (
     <div className={cn("relative w-full max-w-xl", className)}>
-      <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+      <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-600 dark:text-slate-300 z-10" />
       <Input
         ref={inputRef}
         value={query}
@@ -80,19 +80,21 @@ export function SearchBar({ className }: { className?: string }) {
         onFocus={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         onKeyDown={onKeyDown}
-        placeholder="Tìm mã hoặc tên công ty (VD: FPT, vinamilk)…"
-        className="h-9 pr-9 pl-8"
+        placeholder="Tìm mã hoặc tên công ty (VD: FPT, Vinamilk)…"
+        className="h-9.5 pr-9 pl-9 text-sm font-semibold border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-sm focus-visible:ring-1 focus-visible:ring-slate-400 dark:focus-visible:ring-slate-600 transition-all rounded-xl"
         role="combobox"
         aria-expanded={showList}
         aria-controls={listId}
         aria-autocomplete="list"
         aria-activedescendant={showList && results[active] ? `${listId}-${active}` : undefined}
       />
-      <span className="absolute top-1/2 right-2.5 -translate-y-1/2 text-muted-foreground">
+      <span className="absolute top-1/2 right-3 -translate-y-1/2 text-slate-500">
         {pending && query ? (
-          <Loader2 className="size-4 animate-spin" aria-label="Đang tìm" />
+          <Loader2 className="size-4 animate-spin text-slate-600 dark:text-slate-400" aria-label="Đang tìm" />
         ) : (
-          <kbd className="hidden rounded border px-1.5 text-[10px] sm:inline">/</kbd>
+          <kbd className="hidden rounded-md border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-300 sm:inline shadow-2xs">
+            /
+          </kbd>
         )}
       </span>
 
@@ -100,10 +102,10 @@ export function SearchBar({ className }: { className?: string }) {
         <ul
           id={listId}
           role="listbox"
-          className="absolute top-full right-0 left-0 z-50 mt-1 max-h-96 overflow-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg"
+          className="absolute top-full right-0 left-0 z-50 mt-1.5 max-h-96 overflow-auto rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 p-1.5 text-slate-900 dark:text-slate-100 shadow-xl"
         >
           {results.length === 0 && !pending && (
-            <li className="px-3 py-2 text-sm text-muted-foreground">
+            <li className="px-3 py-2.5 text-xs font-medium text-slate-500 dark:text-slate-400">
               Không tìm thấy “{query.trim()}”
               {TICKER_PATTERN.test(query.trim()) && " - nhấn Enter để mở mã này"}
             </li>
@@ -120,19 +122,27 @@ export function SearchBar({ className }: { className?: string }) {
               }}
               onMouseEnter={() => setActive(i)}
               className={cn(
-                "flex cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm",
-                i === active && "bg-accent text-accent-foreground",
+                "flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-xs font-semibold transition-colors",
+                i === active
+                  ? "bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white"
+                  : "text-slate-700 dark:text-slate-300"
               )}
             >
-              <span className="w-12 font-semibold">{item.ticker}</span>
-              <span className="min-w-0 flex-1 truncate text-muted-foreground">
+              <span className="w-12 font-extrabold text-sm text-slate-900 dark:text-white">{item.ticker}</span>
+              <span className="min-w-0 flex-1 truncate font-medium text-slate-500 dark:text-slate-400">
                 {item.short_name ?? item.company_name}
               </span>
               <span className="flex shrink-0 items-center gap-1">
-                {item.is_vn30 && <Badge variant="secondary">VN30</Badge>}
-                <Badge variant="outline">{item.exchange}</Badge>
+                {item.is_vn30 && (
+                  <Badge variant="secondary" className="bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-[10px] font-bold border-none">
+                    VN30
+                  </Badge>
+                )}
+                <Badge variant="outline" className="border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400 text-[10px]">
+                  {item.exchange}
+                </Badge>
                 {!item.has_data && (
-                  <Badge variant="outline" className="text-muted-foreground">
+                  <Badge variant="outline" className="border-slate-200 dark:border-slate-800 text-slate-400 text-[10px]">
                     chưa có dữ liệu
                   </Badge>
                 )}
