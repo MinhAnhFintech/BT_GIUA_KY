@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { ApiError, stockApi } from "@/lib/api";
+import { ApiError, type ReportRequest, stockApi } from "@/lib/api";
 
 const MINUTE = 60_000;
 
@@ -14,6 +14,7 @@ export const stockKeys = {
   financials: (ticker: string, period: string) => ["stocks", ticker, "financials", period] as const,
   insights: (ticker: string) => ["stocks", ticker, "insights"] as const,
   documents: (ticker: string) => ["stocks", ticker, "documents"] as const,
+  reportTask: (taskId: string) => ["reports", taskId] as const,
 };
 
 /** Không thử lại với lỗi nghiệp vụ (mã không tồn tại / chưa có dữ liệu). */
@@ -97,6 +98,26 @@ export function useMineDocument(ticker: string) {
   return useMutation({
     mutationFn: (documentId: number) => stockApi.mineDocument(ticker, documentId),
     onSuccess: () => client.invalidateQueries({ queryKey: stockKeys.documents(ticker) }),
+  });
+}
+
+export function useGenerateReport() {
+  return useMutation({ mutationFn: (body: ReportRequest) => stockApi.generateReport(body) });
+}
+
+/** Trạng thái task xuất PDF: hỏi lại mỗi 2 giây đến khi COMPLETED / FAILED. */
+export function useReportTask(taskId: string | null) {
+  return useQuery({
+    queryKey: stockKeys.reportTask(taskId ?? ""),
+    queryFn: () => stockApi.reportTask(taskId!),
+    enabled: !!taskId,
+    refetchInterval: (query) => {
+      const status = query.state.data?.status;
+      return status === "COMPLETED" || status === "FAILED" ? false : 2000;
+    },
+    // Tab PDF vừa mở làm trang này chuyển xuống nền; mặc định TanStack Query ngừng polling khi tab ẩn
+    // -> phải hỏi tiếp ở nền, nếu không tab PDF sẽ trống mãi
+    refetchIntervalInBackground: true,
   });
 }
 

@@ -1,0 +1,350 @@
+{%- set s = d.stock -%}
+{%- set t = d.technical -%}
+{%- set f = d.fundamental -%}
+{%- set r = d.recommendation -%}
+{%- set v = f.valuation -%}
+{%- set action_cls = {"MUA": "buy", "NẮM GIỮ": "hold", "BÁN": "sell"}[r.action] -%}
+{%- set action_icon = {"MUA": "▲", "NẮM GIỮ": "■", "BÁN": "▼"}[r.action] -%}
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Báo cáo phân tích {{ ticker }} - {{ generated_at.strftime("%d/%m/%Y") }}</title>
+<style>
+  @page {
+    size: A4;
+    margin: 18mm 14mm 16mm 14mm;
+    @top-left { content: "StockLens VN · Báo cáo phân tích {{ ticker }}"; font-size: 7.5pt; color: #6b6b6b; }
+    @top-right { content: "{{ generated_at.strftime('%d/%m/%Y %H:%M') }}"; font-size: 7.5pt; color: #6b6b6b; }
+    @bottom-left { content: "Báo cáo tạo tự động từ dữ liệu công khai - chỉ mang tính tham khảo, không phải lời khuyên đầu tư."; font-size: 6.5pt; color: #8a8a8a; }
+    @bottom-right { content: "Trang " counter(page) "/" counter(pages); font-size: 7.5pt; color: #6b6b6b; }
+  }
+  @page :first { @top-left { content: none; } @top-right { content: none; } }
+  @page { @top-left { font-family: "Noto Sans", "DejaVu Sans", Arial, sans-serif; } @top-right { font-family: "Noto Sans", "DejaVu Sans", Arial, sans-serif; }
+          @bottom-left { font-family: "Noto Sans", "DejaVu Sans", Arial, sans-serif; } @bottom-right { font-family: "Noto Sans", "DejaVu Sans", Arial, sans-serif; } }
+
+  :root { --ink: #1f1f1f; --muted: #6b6b6b; --line: #e3e3e3; --soft: #f6f6f5; --accent: #2a78d6;
+          --up: #006300; --up-bg: #e9f5e9; --down: #b42323; --down-bg: #fdecec; --warn: #8a5a00; --warn-bg: #fff4dc; }
+  * { box-sizing: border-box; }
+  body { font-family: "Noto Sans", "DejaVu Sans", Arial, sans-serif; font-size: 8.8pt; line-height: 1.45; color: var(--ink); margin: 0; }
+  h1 { font-size: 22pt; margin: 0; letter-spacing: -0.5pt; }
+  h2 { font-size: 12.5pt; margin: 0 0 6pt; padding-bottom: 3pt; border-bottom: 1.5pt solid var(--ink); break-after: avoid; }
+  h3 { font-size: 9.5pt; margin: 10pt 0 4pt; break-after: avoid; }
+  p { margin: 0 0 5pt; }
+  .muted { color: var(--muted); }
+  .small { font-size: 7.5pt; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .up { color: var(--up); } .down { color: var(--down); } .warn { color: var(--warn); }
+  section { margin-top: 12pt; }
+  section { margin-top: 14pt; }
+  figure { margin: 4pt 0 6pt; break-inside: avoid; }
+  .keep { break-inside: avoid; }
+  figcaption { font-size: 7.5pt; color: var(--muted); }
+  svg { display: block; max-width: 100%; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 8pt; break-inside: auto; }
+  th { text-align: left; font-weight: 600; color: var(--muted); border-bottom: 1pt solid var(--ink); padding: 3pt 4pt; }
+  td { border-bottom: 0.5pt solid var(--line); padding: 2.6pt 4pt; vertical-align: top; }
+  tr { break-inside: avoid; }
+  th.num, td.num { text-align: right; }
+
+  /* Trang bìa */
+  .masthead { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2pt solid var(--ink); padding-bottom: 6pt; }
+  .brand { font-size: 8pt; color: var(--muted); letter-spacing: 0.5pt; text-transform: uppercase; }
+  .company { font-size: 10pt; margin-top: 2pt; }
+  .tags span { display: inline-block; border: 0.6pt solid var(--line); border-radius: 8pt; padding: 0 5pt; margin-right: 3pt; font-size: 7.5pt; color: var(--muted); }
+  .price-box { text-align: right; }
+  .price-box .price { font-size: 20pt; font-weight: 700; line-height: 1; }
+  .hero { display: flex; gap: 10pt; margin-top: 10pt; }
+  .reco { flex: 0 0 52mm; border-radius: 4pt; padding: 8pt 10pt; }
+  .reco.buy { background: var(--up-bg); color: var(--up); }
+  .reco.hold { background: var(--warn-bg); color: var(--warn); }
+  .reco.sell { background: var(--down-bg); color: var(--down); }
+  .reco .label { font-size: 7.5pt; text-transform: uppercase; letter-spacing: 0.5pt; }
+  .reco .action { font-size: 20pt; font-weight: 700; line-height: 1.15; }
+  .reco .meta { font-size: 7.5pt; color: var(--ink); }
+  .scores { flex: 1; }
+  .bar { height: 5pt; background: #ececec; border-radius: 3pt; margin: 1.5pt 0 5pt; }
+  .bar > div { height: 100%; border-radius: 3pt; background: var(--accent); }
+  table.metrics { margin-top: 8pt; border: 0.6pt solid var(--line); table-layout: fixed; }
+  table.metrics td { width: 25%; padding: 5pt 7pt; border: 0.6pt solid var(--line); }
+  .metric .k { font-size: 7pt; color: var(--muted); }
+  .metric .v { font-size: 11pt; font-weight: 600; }
+  .callout { background: var(--soft); border-left: 2.5pt solid var(--accent); padding: 6pt 8pt; margin: 6pt 0; }
+  .two { display: flex; gap: 12pt; }
+  .two > div { flex: 1; min-width: 0; }
+  ul.signals { margin: 0; padding-left: 0; list-style: none; }
+  ul.signals li { margin-bottom: 2pt; padding-left: 11pt; text-indent: -11pt; }
+  .pill { display: inline-block; border-radius: 6pt; padding: 0 5pt; font-size: 7.5pt; font-weight: 600; }
+  .pill.ok { background: var(--up-bg); color: var(--up); }
+  .pill.bad { background: var(--down-bg); color: var(--down); }
+  .pill.na { background: var(--soft); color: var(--muted); }
+  blockquote { margin: 4pt 0; padding-left: 7pt; border-left: 1.5pt solid var(--line); color: #333; }
+  .disclaimer { margin-top: 14pt; padding-top: 6pt; border-top: 0.6pt solid var(--line); font-size: 7pt; color: var(--muted); }
+</style>
+</head>
+<body>
+
+{# ================================================================ TRANG BÌA / TÓM TẮT #}
+<header class="masthead">
+  <div>
+    <div class="brand">StockLens VN · Báo cáo phân tích cổ phiếu</div>
+    <h1>{{ ticker }}</h1>
+    <div class="company">{{ s.company_name or s.short_name or "" }}</div>
+    <div class="tags" style="margin-top:3pt">
+      <span>{{ s.exchange }}</span>{% if s.is_vn30 %}<span>VN30</span>{% endif %}{% if s.industry %}<span>{{ s.industry }}</span>{% endif %}
+    </div>
+  </div>
+  <div class="price-box">
+    <div class="price">{{ t.price.close | price }}</div>
+    <div class="{{ 'up' if (t.price.change or 0) >= 0 else 'down' }}">
+      {{ '▲' if (t.price.change or 0) >= 0 else '▼' }} {{ (t.price.change or 0) | price }} ({{ t.price.change_pct | pct(2, true) }})
+    </div>
+    <div class="muted small">Đóng cửa phiên {{ t.as_of.strftime("%d/%m/%Y") }} · đồng/cổ phiếu</div>
+  </div>
+</header>
+
+{% if "summary" in sections %}
+<div class="hero">
+  <div class="reco {{ action_cls }}">
+    <div class="label">Khuyến nghị</div>
+    <div class="action">{{ action_icon }} {{ r.action }}</div>
+    <div class="meta">Điểm tổng hợp <b>{{ r.score }}/100</b> · độ tin cậy {{ r.confidence | lower }}</div>
+    {% if v and v.fair_value %}
+    <div class="meta" style="margin-top:4pt">Vùng giá tham chiếu<br><b>{{ v.fair_value.low | price }} – {{ v.fair_value.base | price }}</b>
+      ({{ v.fair_value.upside_low_pct | pct(1, true) }} → {{ v.fair_value.upside_base_pct | pct(1, true) }})</div>
+    {% endif %}
+  </div>
+  <div class="scores">
+    <div class="small"><b>Cơ bản</b> {{ r.fundamental_score if r.fundamental_score is not none else "—" }}/100 · trọng số 60%</div>
+    <div class="bar"><div style="width: {{ r.fundamental_score or 0 }}%"></div></div>
+    <div class="small"><b>Kỹ thuật</b> {{ r.technical_score }}/100 · trọng số 40%</div>
+    <div class="bar"><div style="width: {{ r.technical_score }}%"></div></div>
+    <p class="small" style="margin-top:4pt">{{ r.summary }}</p>
+  </div>
+</div>
+
+<table class="metrics">
+  <tr>
+    <td class="metric"><div class="k">Vốn hoá</div><div class="v">{{ (v.market_cap if v else none) | billion }}</div></td>
+    <td class="metric"><div class="k">{{ v.method if v else "P/E" }} hiện tại</div><div class="v">{{ ((v.pb if v and v.method == "P/B" else v.pe).current if v else none) | num(1) }}x</div></td>
+    <td class="metric"><div class="k">EPS 4 quý</div><div class="v">{{ (v.eps_ttm if v else none) | num(0) }} đ</div></td>
+    <td class="metric"><div class="k">ROE</div><div class="v">{{ (f.ttm.roe if f.ttm else none) | pct }}</div></td>
+  </tr>
+  <tr>
+    <td class="metric"><div class="k">Biên LN ròng</div><div class="v">{{ (f.ttm.net_margin if f.ttm else none) | pct }}</div></td>
+    <td class="metric"><div class="k">Tăng trưởng LNST</div><div class="v">{{ (f.ttm.net_income_growth_pct if f.ttm else none) | pct(1, true) }}</div></td>
+    <td class="metric"><div class="k">Cao / thấp 52 tuần</div><div class="v">{{ t.price.high_52w | price }} / {{ t.price.low_52w | price }}</div></td>
+    <td class="metric"><div class="k">Biến động giá 1 năm</div><div class="v">{{ t.returns_pct.get("1Y") | pct(1, true) }}</div></td>
+  </tr>
+</table>
+
+<h3>Luận điểm chính</h3>
+<div class="two">
+  <div>
+    <div class="small muted">Cơ bản{% if f.rating %} · {{ f.rating | lower }}{% endif %}</div>
+    <ul class="signals">
+      {% for sig in f.signals[:6] %}<li class="{{ {'bullish':'up','bearish':'down'}.get(sig.type, '') }}">{{ {'bullish':'▲','bearish':'▼'}.get(sig.type, '•') }} <span style="color:var(--ink)">{{ sig.message }}</span></li>{% endfor %}
+    </ul>
+  </div>
+  <div>
+    <div class="small muted">Kỹ thuật · xu hướng {{ {"UPTREND": "tăng", "DOWNTREND": "giảm", "SIDEWAYS": "đi ngang"}[t.trend] }}</div>
+    <ul class="signals">
+      {% for sig in t.signals[:6] %}<li class="{{ {'bullish':'up','bearish':'down'}.get(sig.type, '') }}">{{ {'bullish':'▲','bearish':'▼'}.get(sig.type, '•') }} <span style="color:var(--ink)">{{ sig.message }}</span></li>{% endfor %}
+    </ul>
+  </div>
+</div>
+{% if d.risks %}
+<div class="callout"><b>Rủi ro cần lưu ý:</b> {{ d.risks | join("; ") }}.</div>
+{% endif %}
+{% endif %}
+
+{# ================================================================ KỸ THUẬT #}
+{% if "technical" in sections %}
+<section>
+  <h2>Phân tích kỹ thuật</h2>
+  {% if charts.price %}
+  <figure>{{ charts.price | safe }}
+    <figcaption>Giá đóng cửa (đã điều chỉnh) và đường trung bình MA20/50/200, {{ {"6M": "6 tháng", "1Y": "1 năm", "2Y": "2 năm"}[price_period] }} gần nhất; khối lượng: xanh = phiên tăng, đỏ = phiên giảm.</figcaption>
+  </figure>
+  {% endif %}
+  <div class="two">
+    <div>
+      <h3>Hiệu suất & rủi ro giá</h3>
+      <table>
+        <tr><th>Khoảng</th><th class="num">Thay đổi</th></tr>
+        {% for k, label in [("1M", "1 tháng"), ("3M", "3 tháng"), ("6M", "6 tháng"), ("1Y", "1 năm")] %}
+        {% set val = t.returns_pct.get(k) %}
+        <tr><td>{{ label }}</td><td class="num {{ 'up' if (val or 0) > 0 else 'down' if (val or 0) < 0 else '' }}">{{ val | pct(1, true) }}</td></tr>
+        {% endfor %}
+        <tr><td>Biến động (năm hoá)</td><td class="num">{{ t.risk.get("volatility_1y_pct") | pct }}</td></tr>
+        <tr><td>Sụt giảm tối đa 1 năm</td><td class="num">{{ t.risk.get("max_drawdown_1y_pct") | pct }}</td></tr>
+        <tr><td>KL trung bình 20 phiên</td><td class="num">{{ (t.price.avg_volume_20d / 1e6 if t.price.avg_volume_20d else none) | num(2) }} tr cp</td></tr>
+      </table>
+    </div>
+    <div>
+      <h3>Chỉ báo (phiên {{ t.as_of.strftime("%d/%m/%Y") }})</h3>
+      <table>
+        <tr><th>Chỉ báo</th><th class="num">Giá trị</th><th>Đọc</th></tr>
+        {% set i = t.indicators %}
+        <tr><td>MA20</td><td class="num">{{ i.ma20 | price }}</td><td>{{ "giá trên MA" if t.price.close and i.ma20 and t.price.close > i.ma20 else "giá dưới MA" }}</td></tr>
+        <tr><td>MA50</td><td class="num">{{ i.ma50 | price }}</td><td>{{ "giá trên MA" if t.price.close and i.ma50 and t.price.close > i.ma50 else "giá dưới MA" }}</td></tr>
+        <tr><td>MA200</td><td class="num">{{ i.ma200 | price }}</td><td>{{ "giá trên MA" if t.price.close and i.ma200 and t.price.close > i.ma200 else "giá dưới MA" }}</td></tr>
+        <tr><td>RSI(14)</td><td class="num">{{ i.rsi14 | num(1) }}</td><td>{{ "quá mua" if (i.rsi14 or 50) > 70 else "quá bán" if (i.rsi14 or 50) < 30 else "trung tính" }}</td></tr>
+        <tr><td>MACD / tín hiệu</td><td class="num">{{ i.macd | num(2) }} / {{ i.macd_signal | num(2) }}</td><td>{{ "histogram dương" if (i.macd_hist or 0) > 0 else "histogram âm" }}</td></tr>
+      </table>
+      <p class="small muted" style="margin-top:4pt">Điểm kỹ thuật {{ t.score }}/100: xu hướng 40đ, MACD 30đ, RSI 20đ, giá trên MA20 10đ.</p>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{# ================================================================ CƠ BẢN #}
+{% if "fundamental" in sections %}
+<section>
+  <h2>Phân tích cơ bản & định giá</h2>
+  {% if charts.results %}
+  <figure>{{ charts.results | safe }}<figcaption>Doanh thu và LNST cổ đông công ty mẹ theo năm (nghìn tỷ đồng).</figcaption></figure>
+  {% endif %}
+  {% for title, rows in [("Theo năm", annual), ("4 quý gần nhất (chỉ số tính theo 4 quý)", quarterly)] if rows %}
+  <h3>Kết quả kinh doanh & chỉ số tài chính - {{ title | lower }}</h3>
+  <table>
+    <thead><tr><th>Chỉ tiêu</th>{% for p in rows %}<th class="num">{{ p.label }}</th>{% endfor %}</tr></thead>
+    {% for key, label, kind in [("revenue","Doanh thu","b"),("net_income","LNST cổ đông mẹ","b"),("gross_margin","Biên LN gộp","p"),("net_margin","Biên LN ròng","p"),("roe","ROE","p"),("roa","ROA","p"),("eps","EPS (đồng)","n0"),("pe","P/E","n"),("pb","P/B","n"),("debt_to_equity","Nợ / VCSH","n")] %}
+    <tr><td>{{ label }}</td>{% for p in rows %}<td class="num">{% if kind == "b" %}{{ p[key] | billion }}{% elif kind == "p" %}{{ p[key] | pct }}{% elif kind == "n0" %}{{ p[key] | num(0) }}{% else %}{{ p[key] | num(2) }}{% endif %}</td>{% endfor %}</tr>
+    {% endfor %}
+  </table>
+  {% endfor %}
+
+  <div class="two" style="margin-top:6pt">
+    {% if f.piotroski %}{% set pio = f.piotroski %}
+    <div>
+      <h3>Piotroski F-Score {{ pio.fiscal_year }}: {{ pio.score }}/{{ pio.max_score }}{% if pio.rating %} ({{ pio.rating | lower }}){% endif %}</h3>
+      <table>
+        {% for c in pio.criteria %}
+        <tr><td>{{ c.name }}</td><td class="num">{% if c.passed is none %}<span class="pill na">thiếu DL</span>{% elif c.passed %}<span class="pill ok">✓ đạt</span>{% else %}<span class="pill bad">✗ không</span>{% endif %}</td></tr>
+        {% endfor %}
+      </table>
+      {% if pio.variant == "financial" %}<p class="small muted">Doanh nghiệp tài chính: dùng bộ 5 tiêu chí điều chỉnh.</p>{% endif %}
+    </div>
+    {% endif %}
+    {% if v %}{% set st = v.pb if v.method == "P/B" else v.pe %}
+    <div>
+      <h3>Định giá {{ v.method }} theo lịch sử</h3>
+      <table>
+        <tr><td>{{ v.method }} hiện tại</td><td class="num">{{ st.current | num(2) }}x</td></tr>
+        <tr><td>Bách phân vị trong lịch sử</td><td class="num">{{ st.percentile | num(0) }}</td></tr>
+        <tr><td>P25 / trung vị / P75</td><td class="num">{{ st.p25 | num(1) }} / {{ st.median | num(1) }} / {{ st.p75 | num(1) }}x</td></tr>
+        <tr><td>Thấp nhất – cao nhất</td><td class="num">{{ st.min | num(1) }} – {{ st.max | num(1) }}x</td></tr>
+        {% if v.fair_value %}
+        <tr><td>Giá khi về P25 (thận trọng)</td><td class="num">{{ v.fair_value.low | price }} ({{ v.fair_value.upside_low_pct | pct(1, true) }})</td></tr>
+        <tr><td>Giá khi về trung vị</td><td class="num">{{ v.fair_value.base | price }} ({{ v.fair_value.upside_base_pct | pct(1, true) }})</td></tr>
+        {% endif %}
+      </table>
+    </div>
+    {% endif %}
+  </div>
+  {% if charts.valuation %}
+  <figure>{{ charts.valuation | safe }}<figcaption>{{ v.method }} theo ngày = giá × số CP hiện tại / ({{ "LNST 4 quý" if v.method == "P/E" else "VCSH" }}) đã công bố tại ngày đó; vùng nhạt = P25–P75.</figcaption></figure>
+  {% endif %}
+</section>
+{% endif %}
+
+{# ================================================================ AI INSIGHTS #}
+{% if "ai" in sections and insights %}{% set sen = insights.sentiment %}
+<section>
+  <div class="keep">
+  <h2>AI Insights</h2>
+  <h3>Cảm xúc tin tức {{ insights.days }} ngày ({{ sen.count }} tin CafeF)</h3>
+  <p>Xu hướng chung <b class="{{ {'TÍCH CỰC':'up','TIÊU CỰC':'down'}.get(sen.tone, '') }}">{{ sen.tone or "—" }}</b>
+     (điểm trung bình {{ sen.average_score | num(2) }} trên thang −1…+1): {{ sen.positive }} tin tích cực, {{ sen.neutral }} trung lập, {{ sen.negative }} tiêu cực.</p>
+  {% if charts.sentiment %}<figure>{{ charts.sentiment | safe }}<figcaption>Số tin mỗi tuần theo nhãn cảm xúc.</figcaption></figure>{% endif %}
+  </div>
+  {% if insights.highlights %}
+  <h3>Tin nổi bật</h3>
+  <table>
+    <thead><tr><th style="width:62%">Tin</th><th>Ngày</th><th>Cảm xúc</th></tr></thead>
+    {% for n in insights.highlights[:6] %}
+    <tr><td>{{ n.title }}</td><td class="num">{{ n.published_at.strftime("%d/%m/%Y") }}</td>
+        <td class="{{ 'up' if n.sentiment_label == 'POSITIVE' else 'down' }}">{{ '▲ tích cực' if n.sentiment_label == 'POSITIVE' else '▼ tiêu cực' }} ({{ n.sentiment_score | num(2) }})</td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+  {% if insights.keywords %}
+  <p class="small" style="margin-top:5pt"><b>Từ khoá nổi bật:</b> {% for k in insights.keywords[:20] %}{{ k.term }} ({{ k.count }}){{ ", " if not loop.last }}{% endfor %}</p>
+  {% endif %}
+  <p class="small muted">Phương pháp: {{ insights.model.method }}; độ chính xác {{ (insights.model.holdout_accuracy * 100) | num(0) }}% trên tập kiểm thử gán nhãn tay.</p>
+
+  {% set ar = insights.annual_report %}
+  {% if ar %}
+  <h3>Báo cáo thường niên {{ ar.year }} (AI đọc {{ ar.page_count }} trang PDF)</h3>
+  {% for vi in ar.vision[:1] %}<blockquote>“{{ vi.text }}” <span class="muted small">- trang {{ vi.page }}</span></blockquote>{% endfor %}
+  {% if ar.revenue_plan %}{% set pl = ar.revenue_plan %}
+  {% set rg = pl.get("revenue_growth_pct") if pl.get("revenue_growth_pct") is not none else pl.get("revenue_growth_pct_reported") %}
+  {% set pg = pl.get("profit_before_tax_growth_pct") if pl.get("profit_before_tax_growth_pct") is not none else pl.get("profit_before_tax_growth_pct_reported") %}
+  <p><b>Kế hoạch {{ pl.year }}:</b> doanh thu {{ pl.revenue | billion }}{% if rg is not none %} ({{ rg | pct(1, true) }}){% endif %}{% if pl.get("profit_before_tax") %}, lợi nhuận trước thuế {{ pl.profit_before_tax | billion }}{% if pg is not none %} ({{ pg | pct(1, true) }}){% endif %}{% endif %}
+    <span class="muted small">- trang {{ pl.page }}{{ ", đã đối chiếu với % in trong báo cáo" if pl.verified }}</span></p>
+  {% endif %}
+  {% if ar.risks %}
+  <p><b>Rủi ro doanh nghiệp tự nhận diện ({{ ar.risks | length }}):</b> {% for rk in ar.risks %}{{ rk.name }}{{ "; " if not loop.last }}{% endfor %}.</p>
+  {% endif %}
+  {% if ar.themes %}
+  <table style="margin-top:4pt">
+    <tr><th>Chủ đề (số lần đề cập / 10.000 từ)</th>{% for p in ar.theme_trend %}<th class="num">{{ p.year }}</th>{% endfor %}<th>Từ khoá chính</th></tr>
+    {% for th in ar.themes %}
+    <tr><td>{{ th.label }}</td>{% for p in ar.theme_trend %}<td class="num">{{ p["values"].get(th.key) | num(1) }}</td>{% endfor %}
+        <td class="small">{% for k in th.top_keywords[:4] %}{{ k.keyword }}{{ ", " if not loop.last }}{% endfor %}</td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+  {% endif %}
+</section>
+{% endif %}
+
+{# ================================================================ KIỂM CHỨNG BCTC #}
+{% if "documents" in sections %}
+<section>
+  <h2>Kiểm chứng báo cáo tài chính (PDF gốc)</h2>
+  {% if statements %}
+  <p class="small muted">AI đọc trực tiếp file BCTC (bản scan được OCR), tự kiểm tra các đẳng thức kế toán và đối chiếu từng chỉ tiêu với dữ liệu hệ thống (VCI).</p>
+  {% for st in statements %}{% set inc = st.income_statement %}{% set au = st.audit %}
+  <h3>{{ st.doc.title }}</h3>
+  <p>
+    {% if au.opinion == "NOT_AUDITED" %}<span class="pill na">Không kiểm toán / soát xét</span>
+    {% elif au.opinion == "UNMODIFIED" %}<span class="pill ok">✓ Ý kiến kiểm toán: {{ au.opinion_label }}</span>
+    {% else %}<span class="pill bad">⚠ Ý kiến kiểm toán: {{ au.opinion_label }}</span>{% endif %}
+    {% if au.auditor %} <span class="small muted">Kiểm toán: {{ au.auditor }}</span>{% endif %}
+  </p>
+  {% if au.emphasis_of_matter %}<p class="small"><b>Vấn đề cần nhấn mạnh:</b> {{ au.emphasis_of_matter }}</p>{% endif %}
+  {% if inc %}{% set recon = {} %}{% for x in inc.reconciliation or [] %}{% set _ = recon.update({x.key: x}) %}{% endfor %}
+  {% set ok = inc.checks | selectattr("ok") | list | length %}
+  <p class="small">Kiểm tra số học {{ ok }}/{{ inc.checks | length }} · khớp dữ liệu hệ thống {{ (inc.reconciliation or []) | selectattr("match") | list | length }}/{{ (inc.reconciliation or []) | length }} chỉ tiêu · KQKD trang {{ inc.page }}</p>
+  <table>
+    <thead><tr><th>Chỉ tiêu (PDF)</th><th class="num">Kỳ này</th><th class="num">Cùng kỳ</th><th>Đối chiếu VCI</th></tr></thead>
+    {% for l in inc.lines if l.key in ["net_sales","total_operating_income","operating_sales","gross_profit","net_interest_income","net_accounting_profit_loss_before_tax","net_profit_loss_after_tax","attributable_to_parent_company","eps_basic_vnd"] %}
+    {% set x = recon.get(l.key) %}
+    <tr><td>{{ l.label }}</td>
+      <td class="num">{% if l.key.startswith("eps") %}{{ l.current | num(0) }} đ{% else %}{{ (l.current / 1e9 if l.current is not none else none) | billion }}{% endif %}</td>
+      <td class="num">{% if l.key.startswith("eps") %}{{ l.previous | num(0) }} đ{% else %}{{ (l.previous / 1e9 if l.previous is not none else none) | billion }}{% endif %}</td>
+      <td>{% if not x %}<span class="muted">—</span>{% elif x.match %}<span class="up">✓ khớp</span>{% else %}<span class="warn">⚠ lệch {{ x.diff_pct | num(2) }}%</span>{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+  {% for w in st.warnings %}<p class="small warn">⚠ {{ w }}</p>{% endfor %}
+  {% endfor %}
+  {% else %}
+  <p class="muted">Chưa có BCTC nào của {{ ticker }} được AI đọc. Mở tab “Tài liệu & BCTC” trên web và bấm “Phân tích” một báo cáo để bổ sung mục này.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+{# ================================================================ PHƯƠNG PHÁP & MIỄN TRỪ #}
+<section>
+  <h3>Chất lượng dữ liệu & phương pháp</h3>
+  <p class="small">Giá đến phiên {{ d.data_quality.price_as_of.strftime("%d/%m/%Y") }}; BCTC mới nhất {{ d.data_quality.latest_financial_period or "—" }}. Nguồn: vnstock (VCI), CafeF.
+    Khuyến nghị = 60% điểm cơ bản (Piotroski, ROE, tăng trưởng LNST, định giá theo lịch sử) + 40% điểm kỹ thuật (xu hướng, MACD, RSI, MA20); từ 65 điểm: MUA, từ 40 điểm trở xuống: BÁN, còn lại: NẮM GIỮ.</p>
+  {% if d.data_quality.warnings %}<p class="small warn">Cảnh báo dữ liệu: {{ d.data_quality.warnings | join("; ") }}</p>{% endif %}
+  <div class="disclaimer">{{ r.disclaimer }}</div>
+</section>
+</body>
+</html>

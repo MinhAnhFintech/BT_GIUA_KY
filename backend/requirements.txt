@@ -33,5 +33,10 @@ PyYAML>=6.0  # keyword dictionaries
 Levenshtein>=0.25  # fuzzy keyword match on OCR text
 easyocr>=1.7  # OCR for scanned pages; downloads ~100 MB of models to ~/.EasyOCR on first use
 
+# Phase 6: PDF report (WeasyPrint needs Pango system libs: included in the Docker image)
+jinja2>=3.1
+weasyprint>=62
+matplotlib>=3.8  # server-side SVG charts (PDF cannot run the web charts' JavaScript)
+
 # Testing
 pytest>=8.0

@@ -4,9 +4,26 @@ Phân tích cổ phiếu niêm yết Việt Nam (giá, BCTC, chỉ số tài ch�
 
 | Thành phần | Công nghệ |
 |---|---|
-| Database | PostgreSQL 16 (Docker) |
-| Backend | FastAPI, SQLAlchemy 2, Pydantic 2, Alembic |
+| Database | PostgreSQL 16 |
+| Triển khai | Docker Compose: db + backend + frontend |
+| Backend | FastAPI, SQLAlchemy 2, Pydantic 2, Alembic, Jinja2 + WeasyPrint (PDF) |
 | Frontend | Next.js (App Router), Tailwind CSS, shadcn/ui, TanStack Query |
+
+## Chạy toàn bộ hệ thống bằng Docker (khuyến nghị)
+
+Yêu cầu: Docker Desktop.
+
+```powershell
+copy backend\.env.example backend\.env   # điền VNSTOCK_API_KEY (không bắt buộc - thiếu key vẫn chạy gói miễn phí)
+docker compose up -d                     # db + backend + frontend; lần đầu build ~10-15 phút
+docker compose exec backend python -m app.cli all    # nạp dữ liệu lần đầu (bỏ qua nếu volume DB đã có dữ liệu)
+```
+
+- Web: http://127.0.0.1:3000
+- API docs: http://127.0.0.1:8000/docs
+- **Backend tự chạy `alembic upgrade head`** khi khởi động.
+- Model PhoBERT / EasyOCR, PDF đã tải và báo cáo đã xuất nằm trên các volume riêng, nên tạo lại container không mất.
+- `.env` được nạp lúc chạy, **không đóng vào image**.
 
 ## Chạy dự án (môi trường dev)
 
@@ -268,5 +285,41 @@ API:
 Lịch chạy: danh mục 09:00 thứ 7, bóc tách tài liệu mới 10:00 thứ 7.
 
 > Số liệu BCTC dạng bảng (doanh thu, LNST, biên lợi nhuận theo năm/quý) có sẵn ở tab **Tổng quan → Kết quả kinh doanh**, lấy từ VCI. Tab Tài liệu đọc thẳng file PDF gốc để kiểm chứng số đó và lấy thông tin VCI không có, như ý kiến kiểm toán.
+
+## Xuất báo cáo PDF (Giai đoạn 6)
+
+Nút **Xuất báo cáo PDF** trên trang `/stocks/{mã}`. Người dùng chọn:
+
+- **Mục cần đưa vào**: tóm tắt & khuyến nghị, kỹ thuật, cơ bản & định giá, AI Insights, kiểm chứng BCTC.
+- **Khung biểu đồ giá**: 6 tháng / 1 năm / 2 năm.
+
+Luồng bất đồng bộ:
+
+```text
+POST /api/v1/reports/generate {ticker, sections, price_period}
+  -> report_tasks: PENDING, trả 202 + task_id ngay
+  -> BackgroundTasks.generate_report(task_id):
+       PROCESSING -> gom dữ liệu -> vẽ biểu đồ SVG (matplotlib) -> Jinja2 templates/report_template.html
+       -> WeasyPrint -> static/reports/<MÃ>_<ngày>_<id>.pdf -> COMPLETED (hoặc FAILED kèm lỗi)
+GET  /api/v1/reports/tasks/{task_id}   -> trạng thái; COMPLETED thì kèm download_url (/static/reports/...)
+```
+
+- **Frontend** dùng TanStack Query hỏi trạng thái **mỗi 2 giây**. Xong thì mở PDF ở tab mới.
+  - Tab được mở ngay khi bấm nút, nên trình duyệt không chặn popup.
+  - Nếu tab bị chặn vẫn có link "Mở PDF".
+- **Nội dung báo cáo** (A4, khoảng 5 trang, số trang và header ở mỗi trang):
+  - **Khuyến nghị**: MUA / NẮM GIỮ / BÁN kèm điểm, vùng giá tham chiếu và 8 chỉ số chính.
+  - **Kỹ thuật**: biểu đồ giá + MA + khối lượng, các chỉ báo.
+  - **Cơ bản**: bảng tài chính theo năm và 4 quý, Piotroski, dải định giá.
+  - **AI**: cảm xúc tin tức, tin nổi bật, báo cáo thường niên.
+  - **Kiểm chứng BCTC**: ý kiến kiểm toán, đối chiếu với VCI.
+  - Phần cuối là miễn trừ trách nhiệm.
+- **Biểu đồ vẽ sẵn dạng SVG** vì PDF không chạy được JavaScript của biểu đồ web.
+  - Dùng cùng bảng màu đã kiểm định.
+  - Chú giải đặt ngoài vùng dữ liệu.
+  - Biểu đồ P/E ngắt nét ở khoảng thiếu dữ liệu thay vì nối thẳng.
+- **WeasyPrint cần thư viện Pango**.
+  - Image Docker đã cài sẵn, kèm font Noto Sans đủ dấu tiếng Việt.
+  - Chạy backend trực tiếp trên Windows thì task báo FAILED với hướng dẫn cài GTK runtime.
 
 **Khuyến nghị** = 60% cơ bản + 40% kỹ thuật: từ 65 điểm là MUA, từ 40 điểm trở xuống là BÁN, còn lại NẮM GIỮ. Độ tin cậy CAO khi cơ bản và kỹ thuật cùng chiều. Dashboard kèm cờ rủi ro (thanh khoản < 1 tỷ/phiên, biến động > 50%/năm, đang lỗ, Nợ/VCSH > 2,5…) và cảnh báo chất lượng dữ liệu.

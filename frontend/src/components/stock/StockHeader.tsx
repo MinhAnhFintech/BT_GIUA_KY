@@ -9,6 +9,8 @@ import { useWatchlist } from "@/hooks/useWatchlist";
 import type { Dashboard } from "@/lib/api";
 import { formatDate, formatPrice } from "@/lib/format";
 
+import { ExportReportButton } from "./ExportReportButton";
+
 const COMPANY_TYPE: Record<string, string> = { NH: "Ngân hàng", CK: "Chứng khoán", BH: "Bảo hiểm", CT: "Doanh nghiệp" };
 
 export function StockHeader({ data, refreshing }: { data: Dashboard; refreshing?: boolean }) {
@@ -33,6 +35,7 @@ export function StockHeader({ data, refreshing }: { data: Dashboard; refreshing?
           >
             <Star className={watched ? "fill-warn text-warn" : ""} />
           </Button>
+          <ExportReportButton ticker={stock.ticker} />
         </div>
         <p className="mt-1 truncate text-sm text-muted-foreground">
           {stock.company_name}

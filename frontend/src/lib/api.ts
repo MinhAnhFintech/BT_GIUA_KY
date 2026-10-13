@@ -26,6 +26,8 @@ export type DocumentsData = Schemas["DocumentsResponse"];
 export type CompanyDocument = Schemas["DocumentItem"];
 export type FinancialAnalysis = Schemas["FinancialAnalysis"];
 export type IncomeLine = Schemas["IncomeLine"];
+export type ReportRequest = Schemas["ReportRequest"];
+export type ReportTask = Schemas["ReportTaskOut"];
 export type SentimentLabel = NonNullable<NewsItem["sentiment_label"]>;
 
 export interface StandardResponse<T> {
@@ -94,6 +96,15 @@ export const stockApi = {
       throw toApiError(error);
     }
   },
+  generateReport: async (body: ReportRequest) => {
+    try {
+      const { data } = await api.post<StandardResponse<ReportTask>>("/reports/generate", body);
+      return data.data as ReportTask;
+    } catch (error) {
+      throw toApiError(error);
+    }
+  },
+  reportTask: (taskId: string) => get<ReportTask>(`/reports/tasks/${taskId}`),
   syncStock: async (ticker: string) => {
     try {
       await api.post(`/sync/stocks/${ticker}`);

@@ -260,6 +260,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generate
+         * @description Tạo task PENDING và render PDF ở nền (BackgroundTasks). Theo dõi bằng GET /reports/tasks/{task_id}.
+         */
+        post: operations["generate_api_v1_reports_generate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/tasks/{task_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Task Status
+         * @description Trạng thái task: PENDING -> PROCESSING -> COMPLETED (kèm download_url) | FAILED (kèm error_message).
+         */
+        get: operations["task_status_api_v1_reports_tasks__task_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -872,6 +912,59 @@ export interface components {
             /** Match */
             match: boolean;
         };
+        /** ReportRequest */
+        ReportRequest: {
+            /**
+             * Ticker
+             * @example FPT
+             */
+            ticker: string;
+            /**
+             * Sections
+             * @description Mục cần đưa vào báo cáo; bỏ trống = tất cả
+             */
+            sections?: ("summary" | "technical" | "fundamental" | "ai" | "documents")[] | null;
+            /**
+             * Price Period
+             * @description Khung thời gian biểu đồ giá
+             * @default 1Y
+             * @enum {string}
+             */
+            price_period: "6M" | "1Y" | "2Y";
+        };
+        /** ReportTaskOut */
+        ReportTaskOut: {
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
+            /** Ticker */
+            ticker: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED";
+            /** Options */
+            options?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Download Url
+             * @description Có khi status = COMPLETED
+             */
+            download_url?: string | null;
+            /** Error Message */
+            error_message?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Completed At */
+            completed_at?: string | null;
+        };
         /** RevenuePlan */
         RevenuePlan: {
             /** Year */
@@ -1072,6 +1165,20 @@ export interface components {
             message: string;
             /** Data */
             data?: null;
+        };
+        /** StandardResponse[ReportTaskOut] */
+        StandardResponse_ReportTaskOut_: {
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+            /**
+             * Message
+             * @default OK
+             */
+            message: string;
+            data?: components["schemas"]["ReportTaskOut"] | null;
         };
         /** StandardResponse[SyncStatus] */
         StandardResponse_SyncStatus_: {
@@ -1889,6 +1996,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StandardResponse_NoneType_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    generate_api_v1_reports_generate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_ReportTaskOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    task_status_api_v1_reports_tasks__task_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_ReportTaskOut_"];
                 };
             };
             /** @description Validation Error */

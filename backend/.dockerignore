@@ -1,0 +1,11 @@
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+tests/
+data/
+logs/
+static/reports/
+# Bí mật: API key được nạp lúc chạy qua env_file trong docker-compose, không đóng vào image
+.env
+*.env
