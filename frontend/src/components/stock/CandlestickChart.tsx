@@ -193,7 +193,11 @@ export function CandlestickChart({ bars }: { bars: PriceBar[] }) {
     const lines = [70, 30].map((price) =>
       s.rsi.createPriceLine({ price, color: axis, lineWidth: 1, lineStyle: LineStyle.Solid, axisLabelVisible: true, title: "" }),
     );
-    return () => lines.forEach((l) => s.rsi.removePriceLine(l));
+    // Khi unmount (vd chuyển tab), effect tạo chart dọn trước và đã gọi chart.remove():
+    // series lúc đó đã bị huỷ, gọi removePriceLine sẽ ném "Object is disposed"
+    return () => {
+      if (seriesRef.current === s) lines.forEach((l) => s.rsi.removePriceLine(l));
+    };
   }, [bars, resolvedTheme]);
 
   // Khoảng thời gian hiển thị

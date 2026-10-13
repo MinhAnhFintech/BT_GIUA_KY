@@ -12,6 +12,8 @@ export const stockKeys = {
   dashboard: (ticker: string) => ["stocks", ticker, "dashboard"] as const,
   history: (ticker: string) => ["stocks", ticker, "history"] as const,
   financials: (ticker: string, period: string) => ["stocks", ticker, "financials", period] as const,
+  insights: (ticker: string) => ["stocks", ticker, "insights"] as const,
+  documents: (ticker: string) => ["stocks", ticker, "documents"] as const,
 };
 
 /** Không thử lại với lỗi nghiệp vụ (mã không tồn tại / chưa có dữ liệu). */
@@ -64,6 +66,37 @@ export function useFinancials(ticker: string, period: "year" | "quarter", enable
     staleTime: 10 * MINUTE,
     enabled,
     placeholderData: keepPreviousData,
+  });
+}
+
+/** Tin tức được cào 4 lần/ngày -> dữ liệu ít đổi, cache 5 phút. */
+export function useInsights(ticker: string, enabled = true) {
+  return useQuery({
+    queryKey: stockKeys.insights(ticker),
+    queryFn: () => stockApi.insights(ticker),
+    staleTime: 5 * MINUTE,
+    enabled,
+    retry: retryUnlessBusinessError,
+  });
+}
+
+/** Kho tài liệu PDF; đang có tài liệu bóc tách (OCR 1-4 phút) thì hỏi lại mỗi 5 giây. */
+export function useDocuments(ticker: string) {
+  return useQuery({
+    queryKey: stockKeys.documents(ticker),
+    queryFn: () => stockApi.documents(ticker),
+    staleTime: 5 * MINUTE,
+    retry: retryUnlessBusinessError,
+    refetchInterval: (query) =>
+      query.state.data?.items.some((d) => d.status === "PENDING" || d.status === "PROCESSING") ? 5000 : false,
+  });
+}
+
+export function useMineDocument(ticker: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (documentId: number) => stockApi.mineDocument(ticker, documentId),
+    onSuccess: () => client.invalidateQueries({ queryKey: stockKeys.documents(ticker) }),
   });
 }
 

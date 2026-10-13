@@ -19,5 +19,19 @@ tzdata  # IANA time zone database for zoneinfo on Windows
 # Phase 3: analysis engine (only release compatible with numpy 2 / pandas 2.3; pinned because beta)
 pandas-ta==0.4.71b0
 
+# Phase 5: AI insights
+# CPU-only torch keeps the install ~200 MB instead of ~2.5 GB:
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+torch>=2.4
+transformers>=4.44,<5
+pyvi>=0.1.1  # Vietnamese word segmentation, required by PhoBERT
+beautifulsoup4>=4.12  # CafeF news HTML
+requests>=2.31
+pymupdf>=1.24  # annual report PDF mining
+# Vendored vn-annual-report-miner (app/vendor/arminer) needs:
+PyYAML>=6.0  # keyword dictionaries
+Levenshtein>=0.25  # fuzzy keyword match on OCR text
+easyocr>=1.7  # OCR for scanned pages; downloads ~100 MB of models to ~/.EasyOCR on first use
+
 # Testing
 pytest>=8.0

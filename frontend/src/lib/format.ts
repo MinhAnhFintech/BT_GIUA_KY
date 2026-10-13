@@ -42,6 +42,23 @@ export function formatDate(value: string | null | undefined): string {
   return `${d}/${m}/${y}`;
 }
 
+const viDateTime = new Intl.DateTimeFormat("vi-VN", {
+  timeZone: "Asia/Ho_Chi_Minh",
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+
+/** Mốc thời gian ISO (có múi giờ) -> "11/10/2026 00:02" theo giờ Việt Nam. */
+export function formatDateTime(value: string | null | undefined): string {
+  if (!value) return empty;
+  const parts = Object.fromEntries(viDateTime.formatToParts(new Date(value)).map((p) => [p.type, p.value]));
+  return `${parts.day}/${parts.month}/${parts.year} ${parts.hour}:${parts.minute}`;
+}
+
 /** Chiều thay đổi giá: dùng cho màu tăng/giảm (luôn kèm dấu +/- và mũi tên, không dựa vào màu). */
 export function direction(value: number | null | undefined): "up" | "down" | "flat" {
   if (value == null || value === 0) return "flat";

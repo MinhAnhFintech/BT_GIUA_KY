@@ -15,6 +15,7 @@ from apscheduler.triggers.cron import CronTrigger
 
 from app.core.config import settings
 from app.core.database import SessionLocal
+from app.services.document_service import DocumentService
 from app.services.sync_service import DataSyncService, SyncReport
 
 logger = logging.getLogger(__name__)
@@ -52,7 +53,25 @@ def sync_weekly_financials() -> None:
     _run("weekly_financials", lambda s: s.sync_financials())
 
 
+def sync_news() -> None:
+    _run("news", lambda s: s.sync_news())
+
+
+def sync_documents() -> None:
+    _run("weekly_documents", lambda s: DocumentService(s.db).sync_catalog())
+
+
+def mine_documents() -> None:
+    _run("weekly_document_mining", lambda s: DocumentService(s.db).mine_targets())
+
+
 JOBS: dict[str, dict[str, Any]] = {
+    # Tin doanh nghiệp: trước phiên sáng, giữa trưa, sau đóng cửa và buổi tối
+    "news": {
+        "func": sync_news,
+        "trigger": CronTrigger(hour="8,12,17,21", minute=0, timezone=TZ),
+        "name": "Cào tin CafeF + chấm sentiment (08:00, 12:00, 17:00, 21:00)",
+    },
     # Thị trường đóng cửa 14:45 -> 15:30 dữ liệu giá cuối ngày đã ổn định
     "daily_prices": {
         "func": sync_daily_prices,
@@ -64,6 +83,18 @@ JOBS: dict[str, dict[str, Any]] = {
         "func": sync_weekly_symbols,
         "trigger": CronTrigger(day_of_week="sat", hour=7, minute=30, timezone=TZ),
         "name": "Sync danh sách mã (07:30 thứ 7)",
+    },
+    # Danh mục PDF (BCTC, BCTN, nghị quyết...) rồi bóc tách tài liệu mới; OCR chạy lâu (vài phút / tài liệu) nên
+    # đặt sau khi các job dữ liệu khác xong và chỉ xử lý tài liệu chưa bóc tách
+    "weekly_documents": {
+        "func": sync_documents,
+        "trigger": CronTrigger(day_of_week="sat", hour=9, minute=0, timezone=TZ),
+        "name": "Danh mục tài liệu PDF CafeF (09:00 thứ 7)",
+    },
+    "weekly_document_mining": {
+        "func": mine_documents,
+        "trigger": CronTrigger(day_of_week="sat", hour=10, minute=0, timezone=TZ),
+        "name": "Bóc tách BCTC / BCTN mới (10:00 thứ 7)",
     },
     "weekly_financials": {
         "func": sync_weekly_financials,

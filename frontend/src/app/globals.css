@@ -48,6 +48,7 @@
   --color-series-1: var(--series-1);
   --color-series-2: var(--series-2);
   --color-series-3: var(--series-3);
+  --color-neutral-mark: var(--neutral-mark);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -104,6 +105,8 @@
   --series-3: #1baf7a;
   --chart-grid: #ececec;
   --chart-axis: #8a8a8a;
+  /* Sentiment trung lập: điểm giữa xám của thang phân kỳ tích cực / tiêu cực (>= 3:1 trên nền sáng) */
+  --neutral-mark: #8a8a8a;
 }
 
 .dark {
@@ -118,6 +121,7 @@
   --series-3: #199e70;
   --chart-grid: #262626;
   --chart-axis: #8a8a8a;
+  --neutral-mark: #737373;
 
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);

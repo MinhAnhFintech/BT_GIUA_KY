@@ -1,13 +1,16 @@
 "use client";
 
-import { DatabaseZap, Loader2, SearchX, WifiOff } from "lucide-react";
+import { DatabaseZap, FileText, LineChart, Loader2, SearchX, Sparkles, WifiOff } from "lucide-react";
 import { useState } from "react";
 
+import { DocumentsTab } from "@/components/documents/DocumentsTab";
+import { AiInsightsTab } from "@/components/insights/AiInsightsTab";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useDashboard, useHistory, useSyncStock } from "@/hooks/useStockData";
-import { ApiError } from "@/lib/api";
+import { ApiError, type Dashboard, type PriceBar } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 import { CandlestickChart } from "./CandlestickChart";
@@ -75,6 +78,47 @@ export function StockDashboard({ ticker }: { ticker: string }) {
     <div className={cn("flex flex-col gap-4 p-4 transition-opacity md:p-6", dashboard.isFetching && "opacity-70")}>
       <StockHeader data={data} refreshing={dashboard.isFetching} />
 
+      <Tabs defaultValue="overview">
+        <TabsList variant="line">
+          <TabsTrigger value="overview">
+            <LineChart aria-hidden />
+            Tổng quan
+          </TabsTrigger>
+          <TabsTrigger value="ai">
+            <Sparkles aria-hidden />
+            AI Insights
+          </TabsTrigger>
+          <TabsTrigger value="documents">
+            <FileText aria-hidden />
+            Tài liệu & BCTC
+          </TabsTrigger>
+        </TabsList>
+        {/* Tab chưa mở thì không render -> chỉ gọi API insights khi người dùng chọn */}
+        <TabsContent value="overview" className="flex flex-col gap-4 pt-2">
+          <OverviewTab ticker={ticker} data={data} bars={history.data?.bars} />
+        </TabsContent>
+        <TabsContent value="ai" className="pt-2">
+          <AiInsightsTab ticker={ticker} />
+        </TabsContent>
+        <TabsContent value="documents" className="pt-2">
+          <DocumentsTab ticker={ticker} />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+function OverviewTab({
+  ticker,
+  data,
+  bars,
+}: {
+  ticker: string;
+  data: Dashboard;
+  bars: PriceBar[] | undefined;
+}) {
+  return (
+    <>
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex min-w-0 flex-col gap-4">
           <DashboardCards data={data} />
@@ -84,8 +128,8 @@ export function StockDashboard({ ticker }: { ticker: string }) {
               <CardDescription>Nến ngày, giá điều chỉnh · MA20 / MA50 / MA200</CardDescription>
             </CardHeader>
             <CardContent>
-              {history.data ? (
-                <CandlestickChart bars={history.data.bars} />
+              {bars ? (
+                <CandlestickChart bars={bars} />
               ) : (
                 <Skeleton className="h-[640px] w-full" />
               )}
@@ -105,7 +149,7 @@ export function StockDashboard({ ticker }: { ticker: string }) {
 
       <FinancialChart ticker={ticker} />
       <RiskPanel data={data} />
-    </div>
+    </>
   );
 }
 

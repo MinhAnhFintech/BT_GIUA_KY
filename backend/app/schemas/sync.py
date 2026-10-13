@@ -18,6 +18,8 @@ class TableStats(BaseModel):
     priced_tickers: int
     latest_trade_date: date | None
     financial_ratios: int
+    stock_news: int = 0
+    annual_reports: int = 0
 
 
 class SyncStatus(BaseModel):

@@ -16,6 +16,17 @@ export type Signal = Schemas["Signal"];
 export type Recommendation = Schemas["Recommendation"];
 export type Valuation = Schemas["Valuation"];
 export type Piotroski = Schemas["Piotroski"];
+export type Insights = Schemas["InsightsResponse"];
+export type NewsItem = Schemas["NewsItem"];
+export type Keyword = Schemas["Keyword"];
+export type AnnualReportInsight = Schemas["AnnualReportInsight"];
+export type ThemeInsight = Schemas["ThemeInsight"];
+export type ThemeTrendPoint = Schemas["ThemeTrendPoint"];
+export type DocumentsData = Schemas["DocumentsResponse"];
+export type CompanyDocument = Schemas["DocumentItem"];
+export type FinancialAnalysis = Schemas["FinancialAnalysis"];
+export type IncomeLine = Schemas["IncomeLine"];
+export type SentimentLabel = NonNullable<NewsItem["sentiment_label"]>;
 
 export interface StandardResponse<T> {
   success: boolean;
@@ -73,6 +84,16 @@ export const stockApi = {
   dashboard: (ticker: string) => get<Dashboard>(`/stocks/${ticker}/dashboard`),
   financials: (ticker: string, period: "year" | "quarter") =>
     get<FinancialPeriod[]>(`/stocks/${ticker}/financials`, { period }),
+  insights: (ticker: string, days = 90) => get<Insights>(`/stocks/${ticker}/insights`, { days }),
+  documents: (ticker: string) => get<DocumentsData>(`/stocks/${ticker}/documents`),
+  mineDocument: async (ticker: string, documentId: number) => {
+    try {
+      const { data } = await api.post<StandardResponse<null>>(`/stocks/${ticker}/documents/${documentId}/mine`);
+      return data.message;
+    } catch (error) {
+      throw toApiError(error);
+    }
+  },
   syncStock: async (ticker: string) => {
     try {
       await api.post(`/sync/stocks/${ticker}`);

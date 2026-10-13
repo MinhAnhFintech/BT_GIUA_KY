@@ -71,6 +71,7 @@ vnstock (VCI) ──Extract──> services/vnstock_client.py   giãn nhịp ≥
 | `daily_prices` | 15:30 thứ 2–6 | Giá OHLCV từ 1/1 của 2 năm trước, tăng dần theo ngày |
 | `weekly_symbols` | 07:30 thứ 7 | Toàn bộ mã HOSE/HNX/UPCOM, ngành ICB, cờ VN30 |
 | `weekly_financials` | 08:00 thứ 7 | BCTC năm + quý (8 kỳ), số CP lưu hành, chỉ số tài chính |
+| `news` | 08:00, 12:00, 17:00, 21:00 hằng ngày | Tin CafeF mới + chấm sentiment (xem mục AI Insights) |
 
 Rổ theo dõi = VN30 + mọi mã từng được đồng bộ qua `POST /api/v1/sync/stocks/{ticker}`.
 API: `GET /api/v1/sync/status`, `POST /api/v1/sync/jobs/{job_id}/run`. Log: `backend/logs/app.log`.
@@ -95,6 +96,7 @@ Kiểm thử: `.\venv\Scripts\python -m pytest tests`
 | `GET /api/v1/stocks/{ticker}/history?limit=250&indicators=true` | Nến OHLCV kèm MA20/50/200, RSI14, MACD để vẽ biểu đồ |
 | `GET /api/v1/stocks/{ticker}/dashboard` | Phân tích kỹ thuật + cơ bản + khuyến nghị **MUA / NẮM GIỮ / BÁN** |
 | `GET /api/v1/stocks/{ticker}/financials?period=year\|quarter` | Chuỗi chỉ số tài chính theo kỳ |
+| `GET /api/v1/stocks/{ticker}/insights?days=90` | Sentiment tin tức, tin nổi bật, từ khoá (word cloud), Tầm nhìn / Rủi ro / Kế hoạch doanh thu từ BCTN |
 
 Thời gian phản hồi `/dashboard` (30 mã VN30): trung vị 27 ms, p95 37 ms. Trên Windows nên gọi `127.0.0.1` thay vì `localhost`: "localhost" thử IPv6 trước và mất thêm ~2 giây cho mỗi kết nối mới.
 
@@ -123,7 +125,7 @@ Mở http://127.0.0.1:3000 (hoặc http://localhost:3000).
 | Trang | Nội dung |
 |---|---|
 | `/` | **Cơ hội đầu tư VN30**: số mã MUA / NẮM GIỮ / BÁN và bảng xếp hạng theo điểm tổng hợp (lấy từ `GET /stocks/screener`, cache đến khi có dữ liệu mới) |
-| `/stocks/{mã}` | Dashboard: giá, 8 ô chỉ số, biểu đồ nến (MA20/50/200, khối lượng, RSI, MACD), khuyến nghị, tín hiệu, dải định giá P/E–P/B, Piotroski, kết quả kinh doanh, rủi ro và chất lượng dữ liệu |
+| `/stocks/{mã}` | Tab **Tổng quan** — Dashboard: giá, 8 ô chỉ số, biểu đồ nến (MA20/50/200, khối lượng, RSI, MACD), khuyến nghị, tín hiệu, dải định giá P/E–P/B, Piotroski, kết quả kinh doanh, rủi ro và chất lượng dữ liệu. Tab **AI Insights** — sentiment tin tức, word cloud, báo cáo thường niên |
 
 - **Thanh tìm kiếm** (phím tắt `/`): chờ 500 ms sau khi ngừng gõ mới gọi API (gõ "vinamilk" chỉ sinh 1 request), dropdown gợi ý điều hướng được bằng ↑ ↓ Enter Esc. Gõ đúng mã thì nhấn Enter là mở ngay.
 - **Watchlist** ở sidebar: bấm ★ trên dashboard để thêm hoặc bỏ mã. Danh sách lưu trong trình duyệt; giá lấy bằng một request `GET /stocks/quotes`.
@@ -135,5 +137,136 @@ Mở http://127.0.0.1:3000 (hoặc http://localhost:3000).
   - MA20/50/200 dùng 3 màu đã kiểm định phân biệt được với người mù màu ở cả chế độ sáng và tối.
   - Dark mode là bộ màu riêng (`next-themes`), không đảo màu tự động.
 - **Kiểu dữ liệu TypeScript** sinh từ OpenAPI của backend: `npm run gen:api` (cần backend đang chạy).
+
+## AI Insights (Giai đoạn 5)
+
+Tab **AI Insights** trên trang `/stocks/{mã}`: chỉ số cảm xúc tin tức theo tuần, word cloud từ khoá, tin nổi bật, toàn bộ tin (lọc theo nhãn) và thẻ Báo cáo thường niên.
+
+### Sentiment tin tức
+
+```text
+CafeF (AJAX tin doanh nghiệp, 30 tin/trang) ──> services/news_client.py   tiêu đề, thời gian, link; sapo (meta description) cho bài mới
+                                             ──> services/ai_service.py    gán nhãn POSITIVE / NEGATIVE / NEUTRAL + điểm [-1, 1]
+                                             ──> stock_news                upsert theo (stock_id, url), chỉ chấm tin chưa có
+```
+
+- **Tin công bố thông tin** (`FPT: Nghị quyết HĐQT...`): dùng luật. Mặc định trung lập; người nội bộ mua là tích cực; bán, bị xử phạt hoặc cảnh báo là tiêu cực.
+- **Tin báo chí**: xác suất của PhoBERT (`wonrax/phobert-base-vietnamese-sentiment`, văn bản tách từ bằng PyVi) trộn 50/50 với từ điển thuật ngữ tài chính (lãi/lỗ, mua/bán ròng, chống bán phá giá...). Nếu nhãn tích cực hoặc tiêu cực có xác suất < 0,55 thì xếp trung lập.
+- **Lý do không dùng model trần**: model công khai được huấn luyện trên review thương mại điện tử, không phải tin tài chính. Đánh giá trên **112 tin của 8 mã**, gán nhãn tay *trước* khi chạy, không trùng tập dùng để thiết kế:
+
+  | Cách | Độ chính xác | Macro-F1 |
+  |---|---|---|
+  | Đoán toàn bộ là trung lập | 73% | 0,28 |
+  | PhoBERT trần | 71% | 0,56 |
+  | **Hybrid (đang dùng)** | **84%** | **0,62** |
+
+- Lỗi còn lại chủ yếu là thận trọng: tin tốt bị xếp trung lập. Lớp tiêu cực chỉ có 5 tin trong tập kiểm thử nên còn ít căn cứ đánh giá.
+- `sentiment_score = P(tích cực) − P(tiêu cực)`. Điểm trung bình ≥ +0,15 là "TÍCH CỰC", ≤ −0,15 là "TIÊU CỰC".
+- **Từ khoá**: từ ghép (PyVi) xuất hiện ở ≥ 2 tin, bỏ từ dừng và tên công ty. Cỡ chữ theo số tin; màu và ▲▼ theo cảm xúc trung bình.
+- Lần chạy đầu lùi tối đa 3 trang (~90 tin/mã); các lần sau chỉ tải trang 1. Model được tải từ Hugging Face ở lần chạy đầu (~540 MB, lưu cache tại `~/.cache/huggingface`).
+
+### Bóc tách Báo cáo thường niên (PDF)
+
+```powershell
+.\venv\Scripts\python scripts\mine_annual_report.py --samples          # BCTN FPT 2023 + 2025 từ fpt.com
+.\venv\Scripts\python scripts\mine_annual_report.py --ticker VNM --year 2025 --url <link PDF>   # hoặc --file <đường dẫn>
+.\venv\Scripts\python scripts\mine_annual_report.py --samples --dry-run   # chỉ in kết quả, không ghi DB
+```
+
+`services/annual_report_miner.py` chạy offline, kết hợp bộ đọc theo bố cục (PyMuPDF) với mã nguồn **vn-annual-report-miner** (`app/vendor/arminer`, MIT; xem mục dưới). Kết quả ghi vào `annual_reports.extracted_data` (JSONB), kèm số trang để đối chiếu:
+
+- **Rủi ro**: bảng 3 cột *Tên rủi ro | Nội dung | Biện pháp*.
+  - Thứ tự chữ trong bảng PDF bị xáo, nên ghép theo toạ độ: cột lấy từ dòng tiêu đề, hàng lấy từ đường kẻ ngang.
+  - Xử lý được tên rủi ro xuống dòng, 2 bảng cạnh nhau hoặc chồng nhau trên một trang, và bảng kéo sang trang sau.
+- **Kế hoạch doanh thu / LNTT năm sau**:
+  - Với bảng có dòng "Tổng": số liệu được tự kiểm tra chéo, tức % tăng trưởng tự tính phải khớp % in trong báo cáo.
+  - Với infographic: lấy số lớn cạnh nhãn, kèm % doanh nghiệp tự công bố.
+- **Tầm nhìn / sứ mệnh**: chấm điểm đoạn văn chứa "mong muốn trở thành / tầm nhìn / sứ mệnh", ưu tiên trang có tiêu đề tương ứng, loại đoạn tiểu sử lãnh đạo.
+- **Chuẩn hoá**: Unicode NFC, vì một số trang lưu tiếng Việt dạng tổ hợp. Bỏ menu điều hướng lặp trên >15% số trang.
+- **Kết quả với FPT**:
+
+  | Báo cáo | Rủi ro | Kế hoạch năm sau | Kiểm tra chéo |
+  |---|---|---|---|
+  | BCTN 2023 | 9/9 | DT 61.850 tỷ (+17,5%), LNTT 10.875 tỷ (+18,2%) | Khớp |
+  | BCTN 2025 | 10/10 | DT 58.580 tỷ, LNTT 11.629 tỷ | Infographic, không kiểm tra chéo được |
+
+- **Chủ đề (arminer)**: đếm số lần đề cập **AI, Chuyển đổi số, ESG (tách Môi trường / Xã hội / Quản trị), Fintech** trên 10.000 từ bằng từ điển và bộ khớp từ khoá của arminer, kèm từ khoá nổi bật và câu ví dụ có số trang. Chỉ số này so sánh được giữa các năm (FPT, AI: 14,6 năm 2023 → 37,9 năm 2025) và giữa các công ty.
+  - Từ điển AI của arminer có nhóm `context_outcomes` gồm các cụm chung chung ("khách hàng", "tiết kiệm chi phí", "độ chính xác"). Chính tác giả ghi chú "không được kết luận AI chỉ từ hit", nên nhóm này không được tính (nếu tính, FPT 2023 bị cộng thêm 136 lần "AI").
+- **Bản scan / OCR (arminer)**: `OCREngine` phân loại từng trang (chữ gốc, scan, hay font hỏng) và OCR riêng các trang scan bằng **EasyOCR** (hoặc Tesseract nếu máy có cài), có sửa lỗi dấu tiếng Việt.
+  - Chữ OCR được đưa vào bước tìm tầm nhìn và kế hoạch (có cách đọc riêng "Doanh thu … Tổng 52.618 61.850").
+  - Bảng rủi ro trên trang scan chưa ghép được, vì chữ OCR không có toạ độ cột.
+  - Kế hoạch đọc từ OCR luôn được đánh dấu cần đối chiếu: OCR hay đọc "17,5%" thành "17,59" nên không dùng để kiểm tra chéo.
+  - Kiểm chứng: trang 47 BCTN FPT 2023 chuyển thành ảnh → OCR vẫn lấy đúng DT 61.850 tỷ. Test chậm (~1 phút) chạy bằng `RUN_OCR_TESTS=1`.
+  - Lần OCR đầu tải model EasyOCR (~100 MB) về `~/.EasyOCR`.
+
+#### Mã nguồn vn-annual-report-miner (`backend/app/vendor/arminer`)
+
+Thư viện không có trên PyPI, nên chỉ chép 4 module cần dùng từ commit `b52b4d2` cùng 4 từ điển và giữ nguyên `LICENSE` (MIT). Chi tiết ở `app/vendor/arminer/README.md`. Các điểm khác bản gốc:
+
+- **Không chép `utils/env.py`.**
+  - File này nhúng sẵn một Hugging Face token và gán vào `HF_TOKEN` của cả tiến trình khi máy chưa có token riêng.
+  - Nó cũng tự tạo và nạp `.env`.
+  - Phần tìm Tesseract được viết lại tối giản.
+- **Sửa lỗi chuẩn hoá dấu của bản gốc.** Quy tắc "hoà → hòa" bị áp cả giữa từ nên làm hỏng chữ ("toàn" → "tòan", "hoạt" → "họat", "kiểm soát" → "kiểm sóat", "quý" → "qúy"). Nay quy tắc chỉ áp ở cuối âm tiết.
+- **Thay đổi kỹ thuật**: thêm `extract_pages()` để giữ số trang, dùng `logging` thay `loguru`, và đổi sang import tương đối.
+
+### Kho tài liệu PDF & đào Báo cáo tài chính
+
+Tab **Tài liệu & BCTC** trên trang `/stocks/{mã}`.
+
+**Kho tài liệu.** Danh mục mọi file PDF của doanh nghiệp, lấy từ trang "Tài liệu" của CafeF qua endpoint JSON `FileBCTC.ashx`. Với 32 mã đang theo dõi, kho có **9.975 tài liệu**:
+
+| Loại | Số file | Từ năm |
+|---|---|---|
+| Báo cáo tài chính (quý / bán niên / năm, hợp nhất / công ty mẹ, kiểm toán / soát xét) | 4.955 | 2002 |
+| Nghị quyết HĐQT / ĐHĐCĐ | 3.778 | 2010 |
+| Báo cáo quản trị công ty | 601 | 2013 |
+| Báo cáo thường niên | 448 | 2002 |
+| Điều lệ, bản cáo bạch | 193 | 2009 |
+
+- Lưu ở bảng `company_documents`, kèm kỳ, loại và trạng thái kiểm toán.
+- Một số link CafeF trỏ sai máy chủ CDN, nên khi tải sẽ thử lần lượt `cafef1` / `cafefnew` / `cafef`.
+
+**Đào BCTC PDF.** Code ở `services/financial_report_miner.py` và `financial_templates.py`.
+
+Phần lớn BCTC là **bản scan** có chữ ký số và dấu đỏ (FPT 2025: 72/73 trang không có lớp chữ), nên dùng OCR của arminer/EasyOCR. Các bước:
+
+1. **Tìm trang.** OCR riêng phần đầu từng trang (~3 giây/trang) và so khớp sau khi bỏ dấu. Bước này xử lý được:
+   - mục lục bị OCR thành "myc lyc";
+   - tiêu đề kiểm toán nằm dưới letterhead của hãng kiểm toán;
+   - mẫu ngân hàng B03/TCTD;
+   - trang KQKD in khổ ngang nhưng scan dọc: tự thử xoay 90° / 270° / 180° và chọn hướng đọc được nhiều từ tiếng Việt nhất.
+2. **Ý kiến kiểm toán** (VSA 700/705/706): phân loại chấp nhận toàn phần / ngoại trừ / trái ngược / từ chối; lấy tên hãng kiểm toán, câu kết luận và đoạn "vấn đề cần nhấn mạnh".
+3. **Bảng KQKD.** OCR có toạ độ rồi ghép lại thành bảng:
+   - Nhận chỉ tiêu theo **tên dòng**, không theo mã số, vì mã in không thống nhất (BCTC quý FPT đánh doanh thu tài chính là mã 22).
+   - Hỗ trợ 3 mẫu: doanh nghiệp B02-DN, ngân hàng B02/TCTD, chứng khoán B02-CTCK.
+   - Cột số chia theo mép phải. Nhận được cột số thứ tự đầu dòng, các cột số bị OCR gộp ("55.158.902.298.90135.910.519.111.209"), tên dòng xuống hàng, bảng kéo dài 2–3 trang, đơn vị đồng / triệu đồng.
+4. **Kiểm tra.**
+   - Các đẳng thức kế toán, ví dụ LN gộp = DT thuần − giá vốn, LNST = LNTT − thuế. Chấp nhận cả quy ước ngân hàng ghi chi phí trong ngoặc.
+   - **Đối chiếu từng chỉ tiêu với dữ liệu VCI cùng kỳ.** Báo cáo bán niên so với Q1 + Q2; BCTC công ty mẹ không đối chiếu vì VCI là số hợp nhất.
+   - Chênh lệch khi PDF tự cân đối được ghi là "chênh lệch giữa hai nguồn"; khi đẳng thức sai thì ghi "có thể do OCR".
+
+Kết quả kiểm chứng:
+
+| BCTC | Kiểm toán | Đọc được | Kiểm tra số học | Khớp VCI |
+|---|---|---|---|---|
+| FPT 2025 hợp nhất (scan) | PwC, chấp nhận toàn phần, có đoạn nhấn mạnh về hợp nhất FPT Telecom | 23/23 chỉ tiêu | 6/6 | 23/23 |
+| FPT Q2/2026 (mã số in khác chuẩn) | Không kiểm toán | 23/23 | 6/6 | 21/23, lệch 1,1 tỷ giữa giá vốn và chi phí tài chính so với VCI (PDF tự cân đối) |
+| VCB 2025 (ngân hàng, triệu đồng, 2 trang) | EY, chấp nhận toàn phần | 24 chỉ tiêu | 4/4 | tất cả khớp |
+
+Mỗi tài liệu mất 1–4 phút. Kết quả OCR lưu ở `data/documents/_ocr_cache`, nên bóc tách lại không phải OCR lại.
+
+```powershell
+.\venv\Scripts\python -m app.cli documents                # cập nhật danh mục (~3 phút / 32 mã)
+.\venv\Scripts\python -m app.cli mine-docs --tickers FPT  # BCTC năm + BCTC quý + BCTN mới nhất
+```
+
+API:
+- `GET /api/v1/stocks/{mã}/documents`
+- `POST /api/v1/stocks/{mã}/documents/{id}/mine` (chạy nền, mỗi lúc một tài liệu)
+
+Lịch chạy: danh mục 09:00 thứ 7, bóc tách tài liệu mới 10:00 thứ 7.
+
+> Số liệu BCTC dạng bảng (doanh thu, LNST, biên lợi nhuận theo năm/quý) có sẵn ở tab **Tổng quan → Kết quả kinh doanh**, lấy từ VCI. Tab Tài liệu đọc thẳng file PDF gốc để kiểm chứng số đó và lấy thông tin VCI không có, như ý kiến kiểm toán.
 
 **Khuyến nghị** = 60% cơ bản + 40% kỹ thuật: từ 65 điểm là MUA, từ 40 điểm trở xuống là BÁN, còn lại NẮM GIỮ. Độ tin cậy CAO khi cơ bản và kỹ thuật cùng chiều. Dashboard kèm cờ rủi ro (thanh khoản < 1 tỷ/phiên, biến động > 50%/năm, đang lỗ, Nợ/VCSH > 2,5…) và cảnh báo chất lượng dữ liệu.

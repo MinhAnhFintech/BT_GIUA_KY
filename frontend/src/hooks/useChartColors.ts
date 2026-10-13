@@ -1,7 +1,7 @@
 import { useTheme } from "next-themes";
 import { useMemo } from "react";
 
-const TOKENS = ["series-1", "series-2", "series-3", "up", "down", "chart-grid", "chart-axis"] as const;
+const TOKENS = ["series-1", "series-2", "series-3", "up", "down", "neutral-mark", "chart-grid", "chart-axis"] as const;
 type Token = (typeof TOKENS)[number];
 export type ChartColors = Record<Token | "surface", string>;
 
@@ -12,6 +12,7 @@ const FALLBACK: ChartColors = {
   "series-3": "#1baf7a",
   up: "#0ca30c",
   down: "#d03b3b",
+  "neutral-mark": "#8a8a8a",
   "chart-grid": "#ececec",
   "chart-axis": "#8a8a8a",
 };

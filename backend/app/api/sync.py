@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core import scheduler as sched
 from app.core.database import SessionLocal, get_db
-from app.models import FinancialRatio, Stock, StockPrice
+from app.models import AnnualReport, FinancialRatio, Stock, StockNews, StockPrice
 from app.schemas import StandardResponse
 from app.schemas.sync import JobInfo, SyncStatus, TableStats
 from app.services.sync_service import DataSyncService
@@ -29,13 +29,15 @@ def sync_status(db: Session = Depends(get_db)) -> StandardResponse[SyncStatus]:
         priced_tickers=db.scalar(select(func.count(func.distinct(StockPrice.stock_id)))) or 0,
         latest_trade_date=db.scalar(select(func.max(StockPrice.trade_date))),
         financial_ratios=db.scalar(select(func.count()).select_from(FinancialRatio)) or 0,
+        stock_news=db.scalar(select(func.count()).select_from(StockNews)) or 0,
+        annual_reports=db.scalar(select(func.count()).select_from(AnnualReport)) or 0,
     )
     return StandardResponse(data=SyncStatus(scheduler_running=sched.scheduler.running, jobs=jobs, tables=tables))
 
 
 @router.post("/jobs/{job_id}/run", status_code=status.HTTP_202_ACCEPTED, response_model=StandardResponse[None])
 def run_job(job_id: str) -> StandardResponse[None]:
-    """Chạy ngay một job đã lên lịch (daily_prices, weekly_symbols, weekly_financials)."""
+    """Chạy ngay một job đã lên lịch (daily_prices, weekly_symbols, weekly_financials, news)."""
     if not sched.scheduler.running:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Scheduler đang tắt (SCHEDULER_ENABLED=false)")
     if not sched.run_job_now(job_id):
@@ -51,7 +53,7 @@ def _sync_ticker_background(ticker: str) -> None:
 
 @router.post("/stocks/{ticker}", status_code=status.HTTP_202_ACCEPTED, response_model=StandardResponse[None])
 def sync_one_stock(ticker: str, background: BackgroundTasks) -> StandardResponse[None]:
-    """Đồng bộ giá + BCTC cho một mã bất kỳ ngoài rổ VN30 (mã sẽ được theo dõi định kỳ từ đó)."""
+    """Đồng bộ giá + BCTC + tin tức cho một mã bất kỳ ngoài rổ VN30 (mã sẽ được theo dõi định kỳ từ đó)."""
     ticker = ticker.strip().upper()
     if not ticker.isalnum() or len(ticker) > 10:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Mã cổ phiếu không hợp lệ")

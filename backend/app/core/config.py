@@ -31,6 +31,16 @@ class Settings(BaseSettings):
     # Số ngày chồng lấn khi sync giá tăng dần, dùng để phát hiện giá bị điều chỉnh (chia tách, cổ tức)
     PRICE_OVERLAP_DAYS: int = 10
 
+    # --- Tin tức & AI (Giai đoạn 5) ---
+    NEWS_MIN_INTERVAL: float = 0.5  # giây giữa 2 request tới CafeF
+    NEWS_PAGE_SIZE: int = 30  # CafeF trả tối đa 30 tin / trang
+    NEWS_MAX_PAGES: int = 3  # lần đầu (hoặc khi cả trang đều là tin mới) lùi thêm trang để có ~3 tháng tin
+    SENTIMENT_MODEL: str = "wonrax/phobert-base-vietnamese-sentiment"
+    # Dưới ngưỡng tin cậy này thì coi là NEUTRAL (model phân vân giữa các nhãn)
+    SENTIMENT_MIN_CONFIDENCE: float = 0.55
+    ANNUAL_REPORT_DIR: str = "data/annual_reports"
+    DOCUMENT_DIR: str = "data/documents"  # PDF tải từ kho tài liệu CafeF (BCTC, BCTN...)
+
     # --- Scheduler ---
     SCHEDULER_ENABLED: bool = True
     TIMEZONE: str = "Asia/Ho_Chi_Minh"

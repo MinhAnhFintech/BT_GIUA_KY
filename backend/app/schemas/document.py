@@ -1,0 +1,106 @@
+"""Response models cho /stocks/{ticker}/documents (kho tài liệu PDF + kết quả bóc tách BCTC)."""
+
+from datetime import date
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+Opinion = Literal["UNMODIFIED", "QUALIFIED", "ADVERSE", "DISCLAIMER", "NOT_AUDITED", "UNKNOWN"]
+
+
+class DocumentSummary(BaseModel):
+    opinion: Opinion | None = None
+    auditor: str | None = None
+    net_revenue: float | None = Field(None, description="Doanh thu thuần / tổng thu nhập hoạt động (đồng)")
+    net_profit: float | None = Field(None, description="Lợi nhuận sau thuế (đồng)")
+    checks_ok: int | None = None
+    checks_total: int | None = None
+    matched: int | None = Field(None, description="Số chỉ tiêu khớp dữ liệu VCI")
+    compared: int | None = None
+    risks: int | None = None
+    themes: int | None = None
+
+
+class DocumentItem(BaseModel):
+    id: int
+    category: str
+    category_label: str
+    title: str
+    url: str
+    period: str | None
+    year: int | None
+    quarter: int | None = Field(description="1-4 quý, 0 năm, 6 bán niên")
+    consolidated: bool | None
+    assurance: Literal["AUDITED", "REVIEWED"] | None
+    published_on: date | None
+    status: Literal["PENDING", "PROCESSING", "COMPLETED", "FAILED"] | None = Field(
+        description="NULL = chỉ có trong danh mục, chưa bóc tách"
+    )
+    error_message: str | None = None
+    summary: DocumentSummary | None = None
+
+
+class AuditResult(BaseModel):
+    opinion: Opinion
+    opinion_label: str
+    auditor: str | None
+    excerpt: str | None
+    emphasis_of_matter: str | None = Field(description="Đoạn 'Vấn đề cần nhấn mạnh' của kiểm toán viên")
+    pages: list[int]
+
+
+class IncomeLine(BaseModel):
+    key: str
+    code: str | None
+    label: str
+    source_label: str = Field(description="Tên dòng đọc được trên báo cáo")
+    printed_code: str | None
+    current: float | None = Field(description="Kỳ này (đồng; EPS: đồng/cổ phiếu)")
+    previous: float | None = Field(description="Cùng kỳ năm trước")
+
+
+class IdentityCheck(BaseModel):
+    formula: str
+    ok: bool
+    expected: float
+    actual: float
+
+
+class ReconciliationRow(BaseModel):
+    key: str
+    label: str
+    pdf: float
+    reference: float = Field(description="Số liệu hệ thống (VCI) cùng kỳ")
+    diff_pct: float
+    match: bool
+
+
+class IncomeStatement(BaseModel):
+    template: str
+    template_name: str
+    unit_multiplier: int
+    columns: int
+    page: int
+    last_page: int | None = None
+    standard_codes: bool
+    lines: list[IncomeLine]
+    missing_key_lines: list[str]
+    checks: list[IdentityCheck]
+    reconciliation: list[ReconciliationRow] = []
+
+
+class FinancialAnalysis(BaseModel):
+    document: DocumentItem
+    page_count: int
+    ocr_pages: list[int]
+    audit: AuditResult
+    income_statement: IncomeStatement | None
+    reference_note: str | None = None
+    warnings: list[str]
+
+
+class DocumentsResponse(BaseModel):
+    ticker: str
+    counts: dict[str, int] = Field(description="Số tài liệu theo loại")
+    items: list[DocumentItem]
+    analyses: list[FinancialAnalysis] = Field(description="BCTC đã bóc tách (mới nhất trước)")

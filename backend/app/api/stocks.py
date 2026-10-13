@@ -8,8 +8,10 @@ from app.core.database import get_db
 from app.models import Stock
 from app.repositories import FinancialRepository, PriceRepository, StockRepository
 from app.schemas import ChartDataResponse, DashboardResponse, StandardResponse, StockSearchItem
+from app.schemas.insight import InsightsResponse
 from app.schemas.stock import FinancialPeriod, ScreenerItem, StockQuote
 from app.services.analysis_service import NoPriceDataError, StockAnalysisService, StockNotFoundError
+from app.services.insight_service import InsightService
 
 router = APIRouter(prefix="/stocks", tags=["stocks"])
 
@@ -111,6 +113,21 @@ def dashboard(ticker: str, db: Session = Depends(get_db)) -> StandardResponse[Da
     except (StockNotFoundError, NoPriceDataError) as exc:
         raise _not_found(exc) from exc
     return StandardResponse(data=DashboardResponse(**data))
+
+
+@router.get("/{ticker}/insights", response_model=StandardResponse[InsightsResponse], responses=ERROR_404)
+def insights(
+    ticker: str,
+    days: int = Query(90, ge=7, le=365, description="Cửa sổ tin tức (ngày)"),
+    db: Session = Depends(get_db),
+) -> StandardResponse[InsightsResponse]:
+    """AI Insights: sentiment tin tức (PhoBERT + luật), tin nổi bật, từ khoá, và Tầm nhìn / Rủi ro /
+    Kế hoạch doanh thu bóc tách từ Báo cáo thường niên PDF."""
+    try:
+        data = InsightService(db).insights(ticker, days)
+    except StockNotFoundError as exc:
+        raise _not_found(exc) from exc
+    return StandardResponse(data=InsightsResponse(**data), message=f"{data['sentiment']['count']} tin")
 
 
 @router.get("/{ticker}/financials", response_model=StandardResponse[list[FinancialPeriod]], responses=ERROR_404)

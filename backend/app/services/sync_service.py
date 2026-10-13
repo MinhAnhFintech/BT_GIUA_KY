@@ -13,7 +13,9 @@ import pandas as pd
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.repositories import StockRepository
+from app.repositories import InsightRepository, StockRepository
+from app.services import ai_service as ai
+from app.services import news_client as news
 from app.services import transformers as tf
 from app.services import vnstock_client as vn
 
@@ -46,6 +48,7 @@ class DataSyncService:
     def __init__(self, db: Session):
         self.db = db
         self.repo = StockRepository(db)
+        self.insights = InsightRepository(db)
 
     # ================================================================ 1. Danh sách mã
 
@@ -210,6 +213,102 @@ class DataSyncService:
         )
         return count, warnings
 
+    # ================================================================ 4. Tin tức + sentiment
+
+    def sync_news(self, tickers: list[str] | None = None) -> SyncReport:
+        """Cào tin CafeF, chỉ tải sapo và chấm sentiment cho tin chưa có trong DB."""
+        report = SyncReport(job="news")
+        started = time.monotonic()
+        tickers = tickers or self.repo.get_tracked_tickers()
+        logger.info("Sync tin tức cho %d mã", len(tickers))
+
+        for ticker in tickers:
+            try:
+                count = self._sync_news_one(ticker)
+                report.rows += count
+                report.processed += 1
+            except Exception as exc:
+                self.db.rollback()
+                report.failed[ticker] = str(exc)
+                logger.exception("Sync tin %s thất bại", ticker)
+
+        # Tin cũ chưa được chấm (vd model lỗi ở lần chạy trước)
+        try:
+            rescored = self._score_pending_news()
+            if rescored:
+                report.warnings["_rescored"] = [f"Chấm lại sentiment cho {rescored} tin còn thiếu"]
+        except Exception as exc:
+            self.db.rollback()
+            report.failed["_rescore"] = str(exc)
+            logger.exception("Chấm lại sentiment thất bại")
+
+        report.duration_s = time.monotonic() - started
+        logger.info(
+            "Sync tin xong: %d/%d mã, %d tin mới, lỗi=%s (%.0fs)",
+            report.processed, len(tickers), report.rows, list(report.failed), report.duration_s,
+        )
+        return report
+
+    def _sync_news_one(self, ticker: str) -> int:
+        stock = self._require_stock(ticker)
+        fresh: list[news.NewsItem] = []
+        seen: set[str] = set()
+        for page in range(1, settings.NEWS_MAX_PAGES + 1):
+            items = news.fetch_news_list(ticker, page_size=settings.NEWS_PAGE_SIZE, page=page)
+            # Một bài có thể xuất hiện 2 lần (đăng lại) -> giữ bản đầu
+            items = [i for i in items if not (i.url in seen or seen.add(i.url))]
+            known = self.insights.existing_news_urls(stock.id, [i.url for i in items])
+            fresh += [i for i in items if i.url not in known]
+            # Chỉ lùi trang tiếp khi cả trang đều là tin mới (lần đầu sync hoặc lâu chưa chạy)
+            if known or len(items) < settings.NEWS_PAGE_SIZE:
+                break
+        if not fresh:
+            logger.info("%s: không có tin mới", ticker)
+            return 0
+
+        for item in fresh:
+            if not item.is_disclosure:
+                item.summary = news.fetch_summary(item.url)
+
+        try:
+            results = ai.SentimentAnalyzer.get().analyze([(i.title, i.summary) for i in fresh])
+        except Exception:
+            # Không chặn việc lưu tin: tin sẽ được chấm lại ở lần chạy sau
+            logger.exception("%s: chấm sentiment lỗi, lưu tin chưa có nhãn", ticker)
+            results = [None] * len(fresh)
+
+        rows = [
+            {
+                "url": item.url[:1000],
+                "title": item.title[:500],
+                "summary": item.summary,
+                "source": item.source,
+                "published_at": item.published_at,
+                "sentiment_label": result.label if result else None,
+                "sentiment_score": result.score if result else None,
+            }
+            for item, result in zip(fresh, results)
+        ]
+        count = self.insights.upsert_news(stock.id, rows)
+        self.db.commit()
+        labels = [r["sentiment_label"] for r in rows]
+        logger.info(
+            "%s: %d tin mới (+%d / -%d / =%d)",
+            ticker, count, labels.count("POSITIVE"), labels.count("NEGATIVE"), labels.count("NEUTRAL"),
+        )
+        return count
+
+    def _score_pending_news(self) -> int:
+        pending = self.insights.get_unscored_news()
+        if not pending:
+            return 0
+        results = ai.SentimentAnalyzer.get().analyze([(n.title, n.summary) for n in pending])
+        for row, result in zip(pending, results):
+            row.sentiment_label = result.label
+            row.sentiment_score = result.score
+        self.db.commit()
+        return len(pending)
+
     # ================================================================ Theo yêu cầu
 
     def sync_ticker(self, ticker: str) -> dict[str, Any]:
@@ -219,7 +318,13 @@ class DataSyncService:
             self.sync_symbols()
         prices = self.sync_prices([ticker])
         financials = self.sync_financials([ticker])
-        return {"ticker": ticker, "prices": prices.as_dict(), "financials": financials.as_dict()}
+        news_report = self.sync_news([ticker])
+        return {
+            "ticker": ticker,
+            "prices": prices.as_dict(),
+            "financials": financials.as_dict(),
+            "news": news_report.as_dict(),
+        }
 
     def _require_stock(self, ticker: str):
         stock = self.repo.get_by_ticker(ticker)

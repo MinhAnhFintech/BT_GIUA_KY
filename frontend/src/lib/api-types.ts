@@ -118,6 +118,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stocks/{ticker}/insights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Insights
+         * @description AI Insights: sentiment tin tức (PhoBERT + luật), tin nổi bật, từ khoá, và Tầm nhìn / Rủi ro /
+         *     Kế hoạch doanh thu bóc tách từ Báo cáo thường niên PDF.
+         */
+        get: operations["insights_api_v1_stocks__ticker__insights_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stocks/{ticker}/financials": {
         parameters: {
             query?: never;
@@ -169,7 +190,7 @@ export interface paths {
         put?: never;
         /**
          * Run Job
-         * @description Chạy ngay một job đã lên lịch (daily_prices, weekly_symbols, weekly_financials).
+         * @description Chạy ngay một job đã lên lịch (daily_prices, weekly_symbols, weekly_financials, news).
          */
         post: operations["run_job_api_v1_sync_jobs__job_id__run_post"];
         delete?: never;
@@ -189,9 +210,50 @@ export interface paths {
         put?: never;
         /**
          * Sync One Stock
-         * @description Đồng bộ giá + BCTC cho một mã bất kỳ ngoài rổ VN30 (mã sẽ được theo dõi định kỳ từ đó).
+         * @description Đồng bộ giá + BCTC + tin tức cho một mã bất kỳ ngoài rổ VN30 (mã sẽ được theo dõi định kỳ từ đó).
          */
         post: operations["sync_one_stock_api_v1_sync_stocks__ticker__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stocks/{ticker}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Documents
+         * @description Kho tài liệu PDF của doanh nghiệp (BCTC, BCTN, nghị quyết, báo cáo quản trị, điều lệ...) và các BCTC đã
+         *     bóc tách: ý kiến kiểm toán, KQKD đọc từ PDF, kiểm tra đẳng thức và đối chiếu với dữ liệu VCI.
+         */
+        get: operations["documents_api_v1_stocks__ticker__documents_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stocks/{ticker}/documents/{document_id}/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mine Document
+         * @description Tải và bóc tách một BCTC / BCTN bất kỳ trong kho tài liệu (chạy nền, 1-4 phút do OCR).
+         */
+        post: operations["mine_document_api_v1_stocks__ticker__documents__document_id__mine_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -202,6 +264,62 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AnnualReportInsight */
+        AnnualReportInsight: {
+            /** Year */
+            year: number;
+            /** Source Url */
+            source_url: string | null;
+            /** Page Count */
+            page_count: number | null;
+            /** Word Count */
+            word_count?: number | null;
+            /**
+             * Ocr Pages
+             * @description Trang scan đã OCR (arminer + EasyOCR)
+             */
+            ocr_pages?: number[];
+            /** Vision */
+            vision: components["schemas"]["VisionItem"][];
+            /** Risks */
+            risks: components["schemas"]["RiskItem"][];
+            revenue_plan: components["schemas"]["RevenuePlan"] | null;
+            /** Themes */
+            themes?: components["schemas"]["ThemeInsight"][];
+            /**
+             * Theme Trend
+             * @description Mọi BCTN đã bóc tách, theo năm
+             */
+            theme_trend?: components["schemas"]["ThemeTrendPoint"][];
+            /** Warnings */
+            warnings: string[];
+            /**
+             * Extracted At
+             * Format: date-time
+             */
+            extracted_at: string;
+        };
+        /** AuditResult */
+        AuditResult: {
+            /**
+             * Opinion
+             * @enum {string}
+             */
+            opinion: "UNMODIFIED" | "QUALIFIED" | "ADVERSE" | "DISCLAIMER" | "NOT_AUDITED" | "UNKNOWN";
+            /** Opinion Label */
+            opinion_label: string;
+            /** Auditor */
+            auditor: string | null;
+            /** Excerpt */
+            excerpt: string | null;
+            /**
+             * Emphasis Of Matter
+             * @description Đoạn 'Vấn đề cần nhấn mạnh' của kiểm toán viên
+             */
+            emphasis_of_matter: string | null;
+            /** Pages */
+            pages: number[];
+        };
         /** ChartDataResponse */
         ChartDataResponse: {
             /** Ticker */
@@ -243,6 +361,93 @@ export interface components {
             /** Warnings */
             warnings: string[];
         };
+        /** DocumentItem */
+        DocumentItem: {
+            /** Id */
+            id: number;
+            /** Category */
+            category: string;
+            /** Category Label */
+            category_label: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+            /** Period */
+            period: string | null;
+            /** Year */
+            year: number | null;
+            /**
+             * Quarter
+             * @description 1-4 quý, 0 năm, 6 bán niên
+             */
+            quarter: number | null;
+            /** Consolidated */
+            consolidated: boolean | null;
+            /** Assurance */
+            assurance: ("AUDITED" | "REVIEWED") | null;
+            /** Published On */
+            published_on: string | null;
+            /**
+             * Status
+             * @description NULL = chỉ có trong danh mục, chưa bóc tách
+             */
+            status: ("PENDING" | "PROCESSING" | "COMPLETED" | "FAILED") | null;
+            /** Error Message */
+            error_message?: string | null;
+            summary?: components["schemas"]["DocumentSummary"] | null;
+        };
+        /** DocumentSummary */
+        DocumentSummary: {
+            /** Opinion */
+            opinion?: ("UNMODIFIED" | "QUALIFIED" | "ADVERSE" | "DISCLAIMER" | "NOT_AUDITED" | "UNKNOWN") | null;
+            /** Auditor */
+            auditor?: string | null;
+            /**
+             * Net Revenue
+             * @description Doanh thu thuần / tổng thu nhập hoạt động (đồng)
+             */
+            net_revenue?: number | null;
+            /**
+             * Net Profit
+             * @description Lợi nhuận sau thuế (đồng)
+             */
+            net_profit?: number | null;
+            /** Checks Ok */
+            checks_ok?: number | null;
+            /** Checks Total */
+            checks_total?: number | null;
+            /**
+             * Matched
+             * @description Số chỉ tiêu khớp dữ liệu VCI
+             */
+            matched?: number | null;
+            /** Compared */
+            compared?: number | null;
+            /** Risks */
+            risks?: number | null;
+            /** Themes */
+            themes?: number | null;
+        };
+        /** DocumentsResponse */
+        DocumentsResponse: {
+            /** Ticker */
+            ticker: string;
+            /**
+             * Counts
+             * @description Số tài liệu theo loại
+             */
+            counts: {
+                [key: string]: number;
+            };
+            /** Items */
+            items: components["schemas"]["DocumentItem"][];
+            /**
+             * Analyses
+             * @description BCTC đã bóc tách (mới nhất trước)
+             */
+            analyses: components["schemas"]["FinancialAnalysis"][];
+        };
         /**
          * FairValue
          * @description Giá (nghìn đồng) nếu bội số hiện tại quay về P25 / trung vị / P75 lịch sử - chỉ để tham khảo.
@@ -258,6 +463,20 @@ export interface components {
             upside_low_pct: number | null;
             /** Upside Base Pct */
             upside_base_pct: number | null;
+        };
+        /** FinancialAnalysis */
+        FinancialAnalysis: {
+            document: components["schemas"]["DocumentItem"];
+            /** Page Count */
+            page_count: number;
+            /** Ocr Pages */
+            ocr_pages: number[];
+            audit: components["schemas"]["AuditResult"];
+            income_statement: components["schemas"]["IncomeStatement"] | null;
+            /** Reference Note */
+            reference_note?: string | null;
+            /** Warnings */
+            warnings: string[];
         };
         /** FinancialPeriod */
         FinancialPeriod: {
@@ -355,6 +574,87 @@ export interface components {
             /** Tables */
             tables: string[];
         };
+        /** IdentityCheck */
+        IdentityCheck: {
+            /** Formula */
+            formula: string;
+            /** Ok */
+            ok: boolean;
+            /** Expected */
+            expected: number;
+            /** Actual */
+            actual: number;
+        };
+        /** IncomeLine */
+        IncomeLine: {
+            /** Key */
+            key: string;
+            /** Code */
+            code: string | null;
+            /** Label */
+            label: string;
+            /**
+             * Source Label
+             * @description Tên dòng đọc được trên báo cáo
+             */
+            source_label: string;
+            /** Printed Code */
+            printed_code: string | null;
+            /**
+             * Current
+             * @description Kỳ này (đồng; EPS: đồng/cổ phiếu)
+             */
+            current: number | null;
+            /**
+             * Previous
+             * @description Cùng kỳ năm trước
+             */
+            previous: number | null;
+        };
+        /** IncomeStatement */
+        IncomeStatement: {
+            /** Template */
+            template: string;
+            /** Template Name */
+            template_name: string;
+            /** Unit Multiplier */
+            unit_multiplier: number;
+            /** Columns */
+            columns: number;
+            /** Page */
+            page: number;
+            /** Last Page */
+            last_page?: number | null;
+            /** Standard Codes */
+            standard_codes: boolean;
+            /** Lines */
+            lines: components["schemas"]["IncomeLine"][];
+            /** Missing Key Lines */
+            missing_key_lines: string[];
+            /** Checks */
+            checks: components["schemas"]["IdentityCheck"][];
+            /**
+             * Reconciliation
+             * @default []
+             */
+            reconciliation: components["schemas"]["ReconciliationRow"][];
+        };
+        /** InsightsResponse */
+        InsightsResponse: {
+            /** Ticker */
+            ticker: string;
+            /** Days */
+            days: number;
+            sentiment: components["schemas"]["SentimentSummary"];
+            /** Highlights */
+            highlights: components["schemas"]["NewsItem"][];
+            /** News */
+            news: components["schemas"]["NewsItem"][];
+            /** Keywords */
+            keywords: components["schemas"]["Keyword"][];
+            annual_report: components["schemas"]["AnnualReportInsight"] | null;
+            model: components["schemas"]["ModelInfo"];
+        };
         /** JobInfo */
         JobInfo: {
             /** Id */
@@ -367,6 +667,32 @@ export interface components {
             last_report?: {
                 [key: string]: unknown;
             } | null;
+        };
+        /** Keyword */
+        Keyword: {
+            /** Term */
+            term: string;
+            /**
+             * Count
+             * @description Số tin có chứa từ khoá
+             */
+            count: number;
+            /**
+             * Score
+             * @description Sentiment trung bình của các tin chứa từ khoá
+             */
+            score: number;
+        };
+        /** ModelInfo */
+        ModelInfo: {
+            /** Name */
+            name: string;
+            /** Method */
+            method: string;
+            /** Holdout Accuracy */
+            holdout_accuracy: number;
+            /** Baseline Accuracy */
+            baseline_accuracy: number;
         };
         /** MultipleStats */
         MultipleStats: {
@@ -389,6 +715,34 @@ export interface components {
             percentile: number | null;
             /** Points */
             points: number;
+        };
+        /** NewsItem */
+        NewsItem: {
+            /** Title */
+            title: string;
+            /** Summary */
+            summary: string | null;
+            /** Url */
+            url: string;
+            /** Source */
+            source: string | null;
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+            /** Sentiment Label */
+            sentiment_label: ("POSITIVE" | "NEGATIVE" | "NEUTRAL") | null;
+            /**
+             * Sentiment Score
+             * @description P(tích cực) - P(tiêu cực), trong [-1, 1]
+             */
+            sentiment_score: number | null;
+            /**
+             * Is Disclosure
+             * @description Tin công bố thông tin (nghị quyết, BCTC, giao dịch nội bộ...)
+             */
+            is_disclosure: boolean;
         };
         /** Piotroski */
         Piotroski: {
@@ -500,6 +854,67 @@ export interface components {
             /** Disclaimer */
             disclaimer: string;
         };
+        /** ReconciliationRow */
+        ReconciliationRow: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Pdf */
+            pdf: number;
+            /**
+             * Reference
+             * @description Số liệu hệ thống (VCI) cùng kỳ
+             */
+            reference: number;
+            /** Diff Pct */
+            diff_pct: number;
+            /** Match */
+            match: boolean;
+        };
+        /** RevenuePlan */
+        RevenuePlan: {
+            /** Year */
+            year: number;
+            /** Unit */
+            unit: string;
+            /** Page */
+            page: number;
+            /** Method */
+            method: string;
+            /** Revenue */
+            revenue: number;
+            /** Profit Before Tax */
+            profit_before_tax?: number | null;
+            /** Revenue Prev */
+            revenue_prev?: number | null;
+            /** Profit Before Tax Prev */
+            profit_before_tax_prev?: number | null;
+            /** Revenue Growth Pct */
+            revenue_growth_pct?: number | null;
+            /** Profit Before Tax Growth Pct */
+            profit_before_tax_growth_pct?: number | null;
+            /** Revenue Growth Pct Reported */
+            revenue_growth_pct_reported?: number | null;
+            /** Profit Before Tax Growth Pct Reported */
+            profit_before_tax_growth_pct_reported?: number | null;
+            /**
+             * Verified
+             * @description Tăng trưởng tự tính khớp % in trong báo cáo; null = không kiểm tra được
+             */
+            verified: boolean | null;
+        };
+        /** RiskItem */
+        RiskItem: {
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+            /** Mitigations */
+            mitigations: string[];
+            /** Page */
+            page: number;
+        };
         /** ScreenerItem */
         ScreenerItem: {
             /** Ticker */
@@ -546,6 +961,23 @@ export interface components {
             /** Upside Low Pct */
             upside_low_pct: number | null;
         };
+        /** SentimentSummary */
+        SentimentSummary: {
+            /** Count */
+            count: number;
+            /** Positive */
+            positive: number;
+            /** Negative */
+            negative: number;
+            /** Neutral */
+            neutral: number;
+            /** Average Score */
+            average_score: number | null;
+            /** Tone */
+            tone: ("TÍCH CỰC" | "TRUNG LẬP" | "TIÊU CỰC") | null;
+            /** Weekly */
+            weekly: components["schemas"]["WeeklySentiment"][];
+        };
         /** Signal */
         Signal: {
             /**
@@ -584,6 +1016,20 @@ export interface components {
             message: string;
             data?: components["schemas"]["DashboardResponse"] | null;
         };
+        /** StandardResponse[DocumentsResponse] */
+        StandardResponse_DocumentsResponse_: {
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+            /**
+             * Message
+             * @default OK
+             */
+            message: string;
+            data?: components["schemas"]["DocumentsResponse"] | null;
+        };
         /** StandardResponse[HealthStatus] */
         StandardResponse_HealthStatus_: {
             /**
@@ -597,6 +1043,20 @@ export interface components {
              */
             message: string;
             data?: components["schemas"]["HealthStatus"] | null;
+        };
+        /** StandardResponse[InsightsResponse] */
+        StandardResponse_InsightsResponse_: {
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+            /**
+             * Message
+             * @default OK
+             */
+            message: string;
+            data?: components["schemas"]["InsightsResponse"] | null;
         };
         /** StandardResponse[NoneType] */
         StandardResponse_NoneType_: {
@@ -766,6 +1226,16 @@ export interface components {
             latest_trade_date: string | null;
             /** Financial Ratios */
             financial_ratios: number;
+            /**
+             * Stock News
+             * @default 0
+             */
+            stock_news: number;
+            /**
+             * Annual Reports
+             * @default 0
+             */
+            annual_reports: number;
         };
         /** TechnicalAnalysis */
         TechnicalAnalysis: {
@@ -810,6 +1280,78 @@ export interface components {
             ma50: number | null;
             /** Ma200 */
             ma200: number | null;
+        };
+        /** ThemeBreakdown */
+        ThemeBreakdown: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Hits */
+            hits: number;
+        };
+        /** ThemeExample */
+        ThemeExample: {
+            /** Text */
+            text: string;
+            /** Page */
+            page: number;
+            /** Keyword */
+            keyword: string;
+            /**
+             * Ocr
+             * @description Câu lấy từ trang scan đã OCR (có thể sai chính tả)
+             */
+            ocr: boolean;
+        };
+        /** ThemeInsight */
+        ThemeInsight: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Hits */
+            hits: number;
+            /**
+             * Per 10K Words
+             * @description Số lần đề cập trên 10.000 từ, so sánh được giữa các năm / công ty
+             */
+            per_10k_words: number;
+            /**
+             * Pages
+             * @description Số trang có đề cập
+             */
+            pages: number;
+            /** Top Keywords */
+            top_keywords: components["schemas"]["ThemeKeyword"][];
+            /**
+             * Fuzzy Hits
+             * @description Số lần khớp mờ (chỉ trên trang OCR)
+             */
+            fuzzy_hits: number;
+            /** Examples */
+            examples: components["schemas"]["ThemeExample"][];
+            /** Breakdown */
+            breakdown?: components["schemas"]["ThemeBreakdown"][] | null;
+        };
+        /** ThemeKeyword */
+        ThemeKeyword: {
+            /** Keyword */
+            keyword: string;
+            /** Count */
+            count: number;
+        };
+        /** ThemeTrendPoint */
+        ThemeTrendPoint: {
+            /** Year */
+            year: number;
+            /**
+             * Values
+             * @description key chủ đề -> số lần / 10.000 từ
+             */
+            values: {
+                [key: string]: number;
+            };
         };
         /** TtmMetrics */
         TtmMetrics: {
@@ -900,6 +1442,28 @@ export interface components {
             pe: number | null;
             /** Pb */
             pb: number | null;
+        };
+        /** VisionItem */
+        VisionItem: {
+            /** Text */
+            text: string;
+            /** Page */
+            page: number;
+            /** Heading */
+            heading: string | null;
+        };
+        /** WeeklySentiment */
+        WeeklySentiment: {
+            /** Week Start */
+            week_start: string;
+            /** Positive */
+            positive: number;
+            /** Negative */
+            negative: number;
+            /** Neutral */
+            neutral: number;
+            /** Average Score */
+            average_score: number;
         };
     };
     responses: never;
@@ -1109,6 +1673,47 @@ export interface operations {
             };
         };
     };
+    insights_api_v1_stocks__ticker__insights_get: {
+        parameters: {
+            query?: {
+                /** @description Cửa sổ tin tức (ngày) */
+                days?: number;
+            };
+            header?: never;
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_InsightsResponse_"];
+                };
+            };
+            /** @description detail = {code: STOCK_NOT_FOUND | NO_PRICE_DATA, message} */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     financials_api_v1_stocks__ticker__financials_get: {
         parameters: {
             query?: {
@@ -1206,6 +1811,72 @@ export interface operations {
             header?: never;
             path: {
                 ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_NoneType_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    documents_api_v1_stocks__ticker__documents_get: {
+        parameters: {
+            query?: {
+                /** @description FINANCIAL_STATEMENT, ANNUAL_REPORT, RESOLUTION_BOD... */
+                category?: string | null;
+            };
+            header?: never;
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_DocumentsResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mine_document_api_v1_stocks__ticker__documents__document_id__mine_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticker: string;
+                document_id: number;
             };
             cookie?: never;
         };

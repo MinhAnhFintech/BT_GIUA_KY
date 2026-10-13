@@ -19,3 +19,6 @@ frontend/.next/
 backend/static/reports/
 backend/logs/
 .pytest_cache/
+
+# Phase 5: downloaded annual report PDFs, HF model cache
+backend/data/
