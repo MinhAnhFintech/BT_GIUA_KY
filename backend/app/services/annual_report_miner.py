@@ -497,9 +497,30 @@ def _theme_matcher(file: str, exclude: frozenset[str]):
 
 @lru_cache(maxsize=1)
 def _ocr_engine():
+    from app.core.config import settings
     from app.vendor.arminer.ocr.engine import OCREngine
 
-    return OCREngine(ocr_backend="auto", dpi=200)
+    class PageCachedOCREngine(OCREngine):
+        """OCR từng trang scan rồi lưu ra đĩa (theo mã băm file): báo cáo scan 150 trang mất ~1 giờ, bị gián
+        đoạn (tắt máy, Docker sập) thì lần sau chạy tiếp từ trang dở thay vì OCR lại từ đầu."""
+
+        cache_dir = Path(__file__).resolve().parents[2] / settings.DOCUMENT_DIR / "_ocr_cache"
+
+        def _ocr_pages(self, doc, pdf_path, page_indices, dpi=None):
+            folder = self.cache_dir / file_sha256(pdf_path)[:16]
+            folder.mkdir(parents=True, exist_ok=True)
+            texts = []
+            for index in page_indices:
+                cached = folder / f"page_ocr_{index}.txt"
+                if cached.exists():
+                    texts.append(cached.read_text(encoding="utf-8"))
+                    continue
+                [text] = super()._ocr_pages(doc, pdf_path, [index], dpi=dpi)
+                cached.write_text(text, encoding="utf-8")
+                texts.append(text)
+            return texts
+
+    return PageCachedOCREngine(ocr_backend="auto", dpi=200)
 
 
 def extract_page_texts(pdf_path: str | Path, ocr: bool = True) -> tuple[list[str], list[int]]:

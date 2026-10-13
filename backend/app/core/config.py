@@ -40,6 +40,8 @@ class Settings(BaseSettings):
     SENTIMENT_MIN_CONFIDENCE: float = 0.55
     ANNUAL_REPORT_DIR: str = "data/annual_reports"
     DOCUMENT_DIR: str = "data/documents"  # PDF tải từ kho tài liệu CafeF (BCTC, BCTN...)
+    # Tự bóc tách tài liệu 10:00 thứ 7 (OCR rất lâu) - mặc định tắt, tự chạy bằng `python -m app.cli mine-docs`
+    DOCUMENT_MINING_SCHEDULED: bool = False
 
     # --- Scheduler ---
     SCHEDULER_ENABLED: bool = True

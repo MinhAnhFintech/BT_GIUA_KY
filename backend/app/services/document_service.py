@@ -187,6 +187,87 @@ class DocumentService:
         return stock
 
 
+# ====================================================================== Chia việc giữa nhiều máy
+
+EXPORT_VERSION = 1
+
+
+def export_results(db: Session, tickers: list[str] | None = None) -> dict[str, Any]:
+    """Kết quả đã bóc tách (để chia việc OCR cho nhiều máy rồi gộp về một DB).
+
+    Ghép theo (mã, link PDF) / (mã, năm) chứ không theo id: id trong DB mỗi máy khác nhau.
+    """
+    from app.models import AnnualReport
+
+    stmt = (
+        select(CompanyDocument, Stock.ticker)
+        .join(Stock, Stock.id == CompanyDocument.stock_id)
+        .where(CompanyDocument.status == ExtractionStatus.COMPLETED)
+    )
+    if tickers:
+        stmt = stmt.where(Stock.ticker.in_(tickers))
+    documents = [
+        {
+            "ticker": ticker, "url": d.url, "category": d.category, "title": d.title, "period": d.period,
+            "year": d.year, "quarter": d.quarter, "consolidated": d.consolidated, "assurance": d.assurance,
+            "published_on": d.published_on.isoformat() if d.published_on else None, "extracted_data": d.extracted_data,
+        }
+        for d, ticker in db.execute(stmt)
+    ]
+    stmt = (
+        select(AnnualReport, Stock.ticker)
+        .join(Stock, Stock.id == AnnualReport.stock_id)
+        .where(AnnualReport.status == ExtractionStatus.COMPLETED)
+    )
+    if tickers:
+        stmt = stmt.where(Stock.ticker.in_(tickers))
+    annual = [
+        {"ticker": ticker, "year": r.year, "source_url": r.source_url, "extracted_data": r.extracted_data}
+        for r, ticker in db.execute(stmt)
+    ]
+    return {"version": EXPORT_VERSION, "documents": documents, "annual_reports": annual}
+
+
+def import_results(db: Session, payload: dict[str, Any]) -> dict[str, int]:
+    """Gộp kết quả từ máy khác. Ghi đè tài liệu trùng (mã, link); bỏ qua mã chưa có trong bảng stocks."""
+    from datetime import date
+
+    repo = InsightRepository(db)
+    stocks = StockRepository(db)
+    counts = {"documents": 0, "annual_reports": 0, "skipped_tickers": 0}
+    cache: dict[str, Stock | None] = {}
+
+    def stock_of(ticker: str) -> Stock | None:
+        if ticker not in cache:
+            cache[ticker] = stocks.get_by_ticker(ticker)
+        return cache[ticker]
+
+    for item in payload.get("documents", []):
+        stock = stock_of(item["ticker"])
+        if stock is None:
+            counts["skipped_tickers"] += 1
+            continue
+        meta = {k: item[k] for k in ("category", "title", "period", "year", "quarter", "consolidated", "assurance")}
+        meta["published_on"] = date.fromisoformat(item["published_on"]) if item.get("published_on") else None
+        repo.upsert_documents(stock.id, [{**meta, "url": item["url"]}])
+        doc = db.scalars(
+            select(CompanyDocument).where(CompanyDocument.stock_id == stock.id, CompanyDocument.url == item["url"])
+        ).one()
+        doc.extracted_data, doc.status, doc.error_message = item["extracted_data"], ExtractionStatus.COMPLETED, None
+        counts["documents"] += 1
+    for item in payload.get("annual_reports", []):
+        stock = stock_of(item["ticker"])
+        if stock is None:
+            continue
+        repo.upsert_annual_report(
+            stock.id, item["year"], source_url=item["source_url"], status=ExtractionStatus.COMPLETED,
+            extracted_data=item["extracted_data"], error_message=None,
+        )
+        counts["annual_reports"] += 1
+    db.commit()
+    return counts
+
+
 def document_summary(doc: CompanyDocument) -> dict[str, Any] | None:
     """Tóm tắt kết quả bóc tách để hiển thị trong danh sách tài liệu."""
     data = doc.extracted_data or {}

@@ -84,17 +84,11 @@ JOBS: dict[str, dict[str, Any]] = {
         "trigger": CronTrigger(day_of_week="sat", hour=7, minute=30, timezone=TZ),
         "name": "Sync danh sách mã (07:30 thứ 7)",
     },
-    # Danh mục PDF (BCTC, BCTN, nghị quyết...) rồi bóc tách tài liệu mới; OCR chạy lâu (vài phút / tài liệu) nên
-    # đặt sau khi các job dữ liệu khác xong và chỉ xử lý tài liệu chưa bóc tách
+    # Danh mục PDF (BCTC, BCTN, nghị quyết...): chỉ lấy link, nhẹ
     "weekly_documents": {
         "func": sync_documents,
         "trigger": CronTrigger(day_of_week="sat", hour=9, minute=0, timezone=TZ),
         "name": "Danh mục tài liệu PDF CafeF (09:00 thứ 7)",
-    },
-    "weekly_document_mining": {
-        "func": mine_documents,
-        "trigger": CronTrigger(day_of_week="sat", hour=10, minute=0, timezone=TZ),
-        "name": "Bóc tách BCTC / BCTN mới (10:00 thứ 7)",
     },
     "weekly_financials": {
         "func": sync_weekly_financials,
@@ -102,6 +96,16 @@ JOBS: dict[str, dict[str, Any]] = {
         "name": "Sync BCTC & chỉ số tài chính (08:00 thứ 7)",
     },
 }
+
+
+# Bóc tách BCTC / BCTN (OCR, vài phút đến cả giờ mỗi tài liệu) mặc định KHÔNG tự chạy: người dùng tự chạy
+# `python -m app.cli mine-docs` khi muốn. Bật lại bằng DOCUMENT_MINING_SCHEDULED=true trong .env
+if settings.DOCUMENT_MINING_SCHEDULED:
+    JOBS["weekly_document_mining"] = {
+        "func": mine_documents,
+        "trigger": CronTrigger(day_of_week="sat", hour=10, minute=0, timezone=TZ),
+        "name": "Bóc tách BCTC / BCTN mới (10:00 thứ 7)",
+    }
 
 
 def _on_job_event(event: JobExecutionEvent) -> None:
