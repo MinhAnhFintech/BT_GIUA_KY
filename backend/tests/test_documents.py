@@ -1,10 +1,12 @@
 """Kho tài liệu PDF + bóc tách BCTC (ý kiến kiểm toán, KQKD, đối chiếu). Chạy offline: dữ liệu OCR giả lập."""
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from app.services import document_client as dc
+from app.services.document_service import DocumentService
 from app.services import financial_report_miner as fm
 from app.services.financial_report_miner import Box
 
@@ -43,6 +45,19 @@ def test_cdn_host_fallbacks():
     variants = dc._host_variants("https://cafefnew.mediacdn.vn/Images/Uploaded/DuLieuDownload/BCTC/x.pdf")
     assert variants[0].startswith("https://cafefnew.") and any(v.startswith("https://cafef1.") for v in variants)
     assert dc._host_variants("https://example.com/x.pdf") == ["https://example.com/x.pdf"]
+
+
+def test_select_targets_includes_and_prefers_reviewed_quarter_report():
+    unreviewed = SimpleNamespace(
+        category=dc.Category.FINANCIAL_STATEMENT, year=2025, quarter=2, consolidated=True, assurance=None,
+    )
+    reviewed = SimpleNamespace(
+        category=dc.Category.FINANCIAL_STATEMENT, year=2025, quarter=2, consolidated=True, assurance="REVIEWED",
+    )
+    service = DocumentService.__new__(DocumentService)
+    service.repo = SimpleNamespace(list_documents=lambda stock_id: [unreviewed, reviewed])
+
+    assert service.select_targets(1) == [reviewed]
 
 
 # ---------------------------------------------------------------- Tìm trang

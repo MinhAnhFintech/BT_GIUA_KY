@@ -3,17 +3,19 @@
 import { Sparkles } from "lucide-react";
 
 import { Skeleton } from "@/components/ui/skeleton";
-import { useInsights } from "@/hooks/useStockData";
+import { useDocuments, useInsights } from "@/hooks/useStockData";
 import { formatPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import { AnnualReportCard } from "./AnnualReportCard";
+import { FinancialAnalysisCard } from "../documents/FinancialAnalysisCard";
 import { KeywordCloud } from "./KeywordCloud";
 import { HighlightsCard, NewsListCard } from "./NewsList";
 import { SentimentOverview } from "./SentimentOverview";
 
 export function AiInsightsTab({ ticker }: { ticker: string }) {
   const { data, isLoading, error, isFetching } = useInsights(ticker);
+  const { data: documents, isLoading: isDocumentsLoading, error: documentsError } = useDocuments(ticker);
 
   if (isLoading) {
     return (
@@ -80,7 +82,22 @@ export function AiInsightsTab({ ticker }: { ticker: string }) {
         <NewsListCard items={data.news} />
       </div>
 
-      {/* 4. Báo cáo thường niên - Ở dưới cùng, chiếm trọn không gian ngang */}
+      <section className="flex flex-col gap-4">
+        <h2 className="text-lg font-semibold">BCTC và kết quả kinh doanh</h2>
+        {documentsError ? (
+          <p className="text-sm text-rose-500">Không tải được kết quả bóc tách BCTC.</p>
+        ) : isDocumentsLoading ? (
+          <Skeleton className="h-56 w-full" />
+        ) : documents?.analyses.length ? (
+          documents.analyses.map((analysis) => (
+            <FinancialAnalysisCard key={analysis.document.id} analysis={analysis} />
+          ))
+        ) : (
+          <p className="text-sm text-muted-foreground">Chưa có BCTC nào được bóc tách.</p>
+        )}
+      </section>
+
+      {/* Báo cáo thường niên */}
       <div className="w-full">
         <AnnualReportCard report={data.annual_report} ticker={data.ticker} />
       </div>

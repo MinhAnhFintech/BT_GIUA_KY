@@ -76,12 +76,17 @@ class DocumentService:
             # Hợp nhất > không ghi (công ty không có con) > công ty mẹ, rồi mới đến kỳ mới nhất: dữ liệu VCI để đối
             # chiếu là số hợp nhất (vd VPL có BCTC công ty mẹ năm 2026 nhưng hợp nhất mới nhất là 2025)
             rank = {True: 2, None: 1, False: 0}
-            return max(candidates, key=lambda d: (rank[d.consolidated], d.year or 0, d.quarter or 0), default=None)
+            assurance_rank = {"AUDITED": 2, "REVIEWED": 1, None: 0}
+            return max(
+                candidates,
+                key=lambda d: (rank[d.consolidated], d.year or 0, d.quarter or 0, assurance_rank.get(d.assurance, 0)),
+                default=None,
+            )
 
         fs = [d for d in docs if d.category == dc.Category.FINANCIAL_STATEMENT and d.year]
         targets = [
             best([d for d in fs if d.quarter == 0 and d.assurance == "AUDITED"]),
-            best([d for d in fs if d.quarter in (1, 2, 3, 4) and d.assurance is None]),
+            best([d for d in fs if d.quarter in (1, 2, 3, 4) and d.assurance in (None, "REVIEWED")]),
             best([d for d in docs if d.category == dc.Category.ANNUAL_REPORT and d.year]),
         ]
         return [t for t in targets if t is not None]
