@@ -1,12 +1,26 @@
 "use client";
 
-import { DatabaseZap, FileText, LineChart, Loader2, SearchX, Sparkles, WifiOff } from "lucide-react";
+import {
+  DatabaseZap,
+  FileText,
+  LineChart,
+  Loader2,
+  SearchX,
+  Sparkles,
+  WifiOff,
+} from "lucide-react";
 import { useState } from "react";
 
 import { DocumentsTab } from "@/components/documents/DocumentsTab";
 import { AiInsightsTab } from "@/components/insights/AiInsightsTab";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useDashboard, useHistory, useSyncStock } from "@/hooks/useStockData";
@@ -96,11 +110,22 @@ function Section({
   const t = TONES[tone];
   return (
     <section className={cn("flex min-w-0 flex-col gap-1.5", className)}>
-      <div className={cn("flex items-center gap-2 px-1 text-xs font-bold uppercase tracking-wider", t.label)}>
+      <div
+        className={cn(
+          "flex items-center gap-2 px-1 text-xs font-bold uppercase tracking-wider",
+          t.label,
+        )}
+      >
         <span className={cn("size-2 rounded-full", t.dot)} aria-hidden />
         {label}
       </div>
-      <div className={cn("overflow-hidden rounded-xl border-t-4 bg-gradient-to-b to-transparent shadow-sm", t.border, t.wash)}>
+      <div
+        className={cn(
+          "overflow-hidden rounded-xl border-t-4 bg-gradient-to-b to-transparent shadow-sm",
+          t.border,
+          t.wash,
+        )}
+      >
         {children}
       </div>
     </section>
@@ -113,8 +138,7 @@ const TAB_TONE = {
     "data-[state=active]:text-indigo-600 data-active:text-indigo-600 data-[state=active]:after:bg-indigo-500 dark:data-[state=active]:text-indigo-300 dark:data-active:text-indigo-300",
   fuchsia:
     "data-[state=active]:text-fuchsia-600 data-active:text-fuchsia-600 data-[state=active]:after:bg-fuchsia-500 dark:data-[state=active]:text-fuchsia-300 dark:data-active:text-fuchsia-300",
-  cyan:
-    "data-[state=active]:text-cyan-600 data-active:text-cyan-600 data-[state=active]:after:bg-cyan-500 dark:data-[state=active]:text-cyan-300 dark:data-active:text-cyan-300",
+  cyan: "data-[state=active]:text-cyan-600 data-active:text-cyan-600 data-[state=active]:after:bg-cyan-500 dark:data-[state=active]:text-cyan-300 dark:data-active:text-cyan-300",
 } as const;
 
 export function StockDashboard({ ticker }: { ticker: string }) {
@@ -129,16 +153,28 @@ export function StockDashboard({ ticker }: { ticker: string }) {
 
   if (error?.code === "STOCK_NOT_FOUND") {
     return (
-      <EmptyState icon={SearchX} tone="amber" title={`Không tìm thấy mã ${ticker}`}>
-        Mã này không có trong danh sách niêm yết HOSE / HNX / UPCOM. Hãy kiểm tra lại hoặc tìm theo tên công ty.
+      <EmptyState
+        icon={SearchX}
+        tone="amber"
+        title={`Không tìm thấy mã ${ticker}`}
+      >
+        Mã này không có trong danh sách niêm yết HOSE / HNX / UPCOM. Hãy kiểm
+        tra lại hoặc tìm theo tên công ty.
       </EmptyState>
     );
   }
 
   if (error?.code === "NO_PRICE_DATA") {
     return (
-      <EmptyState icon={DatabaseZap} tone="cyan" title={`${ticker} chưa có dữ liệu trong hệ thống`}>
-        <p>Hệ thống sẽ tải lịch sử giá và báo cáo tài chính của mã này từ vnstock (mất khoảng 15–30 giây).</p>
+      <EmptyState
+        icon={DatabaseZap}
+        tone="cyan"
+        title={`${ticker} chưa có dữ liệu trong hệ thống`}
+      >
+        <p>
+          Hệ thống sẽ tải lịch sử giá và báo cáo tài chính của mã này từ vnstock
+          (mất khoảng 15–30 giây).
+        </p>
         <Button
           className="mt-4 bg-cyan-600 text-white hover:bg-cyan-600/90"
           disabled={syncing}
@@ -148,7 +184,9 @@ export function StockDashboard({ ticker }: { ticker: string }) {
           }}
         >
           {syncing ? <Loader2 className="animate-spin" /> : <DatabaseZap />}
-          {syncing ? "Đang đồng bộ, trang sẽ tự cập nhật…" : "Đồng bộ dữ liệu ngay"}
+          {syncing
+            ? "Đang đồng bộ, trang sẽ tự cập nhật…"
+            : "Đồng bộ dữ liệu ngay"}
         </Button>
         {sync.isError && (
           <p className="mt-2 rounded-md bg-rose-500/10 p-2 text-sm text-rose-700 dark:text-rose-300">
@@ -177,20 +215,37 @@ export function StockDashboard({ ticker }: { ticker: string }) {
   const data = dashboard.data;
   return (
     // Khi làm mới: giữ nguyên khung cũ, làm mờ nhẹ - không nháy skeleton
-    <div className={cn("flex flex-col gap-5 p-4 transition-opacity md:p-6", dashboard.isFetching && "opacity-70")}>
+    <div
+      className={cn(
+        "flex flex-col gap-5 p-4 transition-opacity md:p-6",
+        dashboard.isFetching && "opacity-70",
+      )}
+    >
       <StockHeader data={data} refreshing={dashboard.isFetching} />
 
       <Tabs defaultValue="overview">
-        <TabsList variant="line" className="w-full justify-start gap-1 border-b">
-          <TabsTrigger value="overview" className={cn("font-semibold", TAB_TONE.indigo)}>
+        <TabsList
+          variant="line"
+          className="w-full justify-start gap-1 border-b"
+        >
+          <TabsTrigger
+            value="overview"
+            className={cn("font-semibold", TAB_TONE.indigo)}
+          >
             <LineChart aria-hidden />
             Tổng quan
           </TabsTrigger>
-          <TabsTrigger value="ai" className={cn("font-semibold", TAB_TONE.fuchsia)}>
+          <TabsTrigger
+            value="ai"
+            className={cn("font-semibold", TAB_TONE.fuchsia)}
+          >
             <Sparkles aria-hidden />
             AI Insights
           </TabsTrigger>
-          <TabsTrigger value="documents" className={cn("font-semibold", TAB_TONE.cyan)}>
+          <TabsTrigger
+            value="documents"
+            className={cn("font-semibold", TAB_TONE.cyan)}
+          >
             <FileText aria-hidden />
             Tài liệu & BCTC
           </TabsTrigger>
@@ -220,62 +275,104 @@ function OverviewTab({
   bars: PriceBar[] | undefined;
 }) {
   return (
-    <>
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="flex min-w-0 flex-col gap-5">
-          <Section tone="blue" label="Chỉ số chính">
-            <DashboardCards data={data} />
-          </Section>
-
-          <Section tone="violet" label="Giá & kỹ thuật">
-            <Card className="rounded-none border-0 bg-transparent shadow-none">
-              <CardHeader>
-                <CardTitle>Biểu đồ giá</CardTitle>
-                <CardDescription>
-                  Nến ngày, giá điều chỉnh ·{" "}
-                  <span className="font-medium text-amber-600 dark:text-amber-400">MA20</span> /{" "}
-                  <span className="font-medium text-blue-600 dark:text-blue-400">MA50</span> /{" "}
-                  <span className="font-medium text-fuchsia-600 dark:text-fuchsia-400">MA200</span>
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                {bars ? <CandlestickChart bars={bars} /> : <Skeleton className="h-[640px] w-full" />}
-              </CardContent>
-            </Card>
-          </Section>
+    <div className="flex flex-col gap-8">
+      {" "}
+      {/* Tăng khoảng cách giữa các phần (gap-8) để giao diện thoáng hơn */}
+      {/* 1. KHUYẾN NGHỊ */}
+      <section className="flex flex-col gap-2">
+        <div className="flex items-center gap-2 px-2 text-sm font-extrabold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
+          <span className="size-2.5 rounded-full bg-emerald-500" aria-hidden />
+          Khuyến nghị
         </div>
-
-        <div className="flex flex-col gap-5">
-          <Section tone="emerald" label="Khuyến nghị">
-            <RecommendationCard data={data} />
-          </Section>
-          <Section tone="fuchsia" label="Tín hiệu kỹ thuật">
-            <SignalsCard data={data} />
-          </Section>
+        <div className="overflow-hidden rounded-3xl border border-emerald-500/20 bg-gradient-to-b from-emerald-500/10 to-transparent shadow-sm">
+          <RecommendationCard data={data} />
         </div>
-      </div>
-
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Section tone="cyan" label="Định giá">
+      </section>
+      {/* 2. CHỈ SỐ CHÍNH */}
+      <section className="flex flex-col gap-2">
+        <div className="flex items-center gap-2 px-2 text-sm font-extrabold uppercase tracking-wide text-blue-700 dark:text-blue-300">
+          <span className="size-2.5 rounded-full bg-blue-500" aria-hidden />
+          Chỉ số chính
+        </div>
+        <div className="overflow-hidden rounded-3xl border border-blue-500/20 bg-gradient-to-b from-blue-500/10 to-transparent shadow-sm p-4">
+          <DashboardCards data={data} />
+        </div>
+      </section>
+      {/* 3. BIỂU ĐỒ GIÁ */}
+      <Section
+        tone="violet"
+        label="Biểu đồ giá"
+        className="text-sm font-extrabold"
+      >
+        <Card className="rounded-none border-0 bg-transparent shadow-none">
+          <CardHeader>
+            <CardDescription className="text-sm">
+              Nến ngày, giá điều chỉnh ·{" "}
+              <span className="font-bold text-amber-600 dark:text-amber-400">
+                MA20
+              </span>{" "}
+              /{" "}
+              <span className="font-bold text-blue-600 dark:text-blue-400">
+                MA50
+              </span>{" "}
+              /{" "}
+              <span className="font-bold text-fuchsia-600 dark:text-fuchsia-400">
+                MA200
+              </span>
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {bars ? (
+              <CandlestickChart bars={bars} />
+            ) : (
+              <Skeleton className="h-[640px] w-full" />
+            )}
+          </CardContent>
+        </Card>
+      </Section>
+      {/* 4. TÍN HIỆU KỸ THUẬT */}
+      <Section
+        tone="fuchsia"
+        label="Tín hiệu kỹ thuật"
+        className="text-sm font-extrabold"
+      >
+        <SignalsCard data={data} />
+      </Section>
+      {/* 5. CÁC PHẦN CÒN LẠI */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Section
+          tone="cyan"
+          label="Định giá"
+          className="text-sm font-extrabold"
+        >
           <ValuationChart valuation={data.fundamental.valuation} />
         </Section>
-        <Section tone="blue" label="Sức khỏe tài chính">
+        <Section
+          tone="blue"
+          label="Sức khỏe tài chính"
+          className="text-sm font-extrabold"
+        >
           <PiotroskiCard piotroski={data.fundamental.piotroski} />
         </Section>
       </div>
-
-      <Section tone="indigo" label="Kết quả kinh doanh">
+      <Section
+        tone="indigo"
+        label="Kết quả kinh doanh"
+        className="text-sm font-extrabold"
+      >
         <FinancialChart ticker={ticker} />
       </Section>
-
-      <Section tone="rose" label="Rủi ro">
+      <Section tone="rose" label="Rủi ro" className="text-sm font-extrabold">
         <RiskPanel data={data} />
       </Section>
-    </>
+    </div>
   );
 }
 
-const EMPTY_TONE: Record<"amber" | "cyan" | "rose", { card: string; icon: string }> = {
+const EMPTY_TONE: Record<
+  "amber" | "cyan" | "rose",
+  { card: string; icon: string }
+> = {
   amber: {
     card: "border-t-amber-500 from-amber-500/10",
     icon: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
@@ -304,14 +401,26 @@ function EmptyState({
   const t = EMPTY_TONE[tone];
   return (
     <div className="flex min-h-[60vh] items-center justify-center p-6">
-      <Card className={cn("max-w-md border-t-4 bg-gradient-to-b to-transparent text-center shadow-md", t.card)}>
+      <Card
+        className={cn(
+          "max-w-md border-t-4 bg-gradient-to-b to-transparent text-center shadow-md",
+          t.card,
+        )}
+      >
         <CardHeader className="items-center">
-          <span className={cn("mx-auto flex size-16 items-center justify-center rounded-full", t.icon)}>
+          <span
+            className={cn(
+              "mx-auto flex size-16 items-center justify-center rounded-full",
+              t.icon,
+            )}
+          >
             <Icon className="size-8" />
           </span>
           <CardTitle className="mt-3 text-lg">{title}</CardTitle>
         </CardHeader>
-        <CardContent className="text-sm text-muted-foreground">{children}</CardContent>
+        <CardContent className="text-sm text-muted-foreground">
+          {children}
+        </CardContent>
       </Card>
     </div>
   );
@@ -319,7 +428,11 @@ function EmptyState({
 
 export function DashboardSkeleton() {
   return (
-    <div className="flex flex-col gap-5 p-4 md:p-6" aria-busy="true" aria-label="Đang tải dữ liệu">
+    <div
+      className="flex flex-col gap-5 p-4 md:p-6"
+      aria-busy="true"
+      aria-label="Đang tải dữ liệu"
+    >
       <Skeleton className="h-32 w-full rounded-2xl" />
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex flex-col gap-5">

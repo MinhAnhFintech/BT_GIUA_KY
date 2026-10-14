@@ -17,43 +17,72 @@ export function AiInsightsTab({ ticker }: { ticker: string }) {
 
   if (isLoading) {
     return (
-      <div className="grid gap-4 lg:grid-cols-2" aria-busy="true" aria-label="Đang tải AI Insights">
-        <Skeleton className="h-72" />
-        <Skeleton className="h-72" />
-        <Skeleton className="h-96" />
-        <Skeleton className="h-96" />
+      <div
+        className="flex flex-col gap-6"
+        aria-busy="true"
+        aria-label="Đang tải AI Insights"
+      >
+        <Skeleton className="h-72 w-full rounded-2xl" />
+        <Skeleton className="h-72 w-full rounded-2xl" />
+        <Skeleton className="h-96 w-full rounded-2xl" />
+        <Skeleton className="h-96 w-full rounded-2xl" />
       </div>
     );
   }
   if (error || !data) {
-    return <p className="text-sm text-down-text">Không tải được AI Insights: {error?.message ?? "lỗi không xác định"}</p>;
+    return (
+      <p className="text-sm font-semibold text-rose-500">
+        Không tải được AI Insights: {error?.message ?? "lỗi không xác định"}
+      </p>
+    );
   }
 
   return (
-    <div className={cn("flex flex-col gap-4 transition-opacity", isFetching && "opacity-70")}>
-      <p className="flex items-start gap-2 text-xs text-muted-foreground">
-        <Sparkles className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+    <div
+      className={cn(
+        "flex flex-col gap-6 transition-opacity",
+        isFetching && "opacity-70",
+      )}
+    >
+      {/* Khối chú thích đầu trang */}
+      <p className="flex items-start gap-2.5 text-xs md:text-sm font-medium text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-900/50 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800">
+        <Sparkles
+          className="mt-0.5 size-4 shrink-0 text-indigo-500"
+          aria-hidden
+        />
         <span>
-          Cảm xúc tin tức chấm tự động bằng {data.model.method}. Trên 112 tin kiểm thử gán nhãn tay, độ chính xác{" "}
-          {formatPercent(data.model.holdout_accuracy * 100, 0)} (PhoBERT dùng riêng: {formatPercent(data.model.baseline_accuracy * 100, 0)}). Đây là
-          tín hiệu tham khảo, không thay thế việc đọc tin gốc.
+          Cảm xúc tin tức chấm tự động bằng {data.model.method}. Trên 112 tin
+          kiểm thử gán nhãn tay, độ chính xác{" "}
+          <strong className="text-slate-900 dark:text-white">
+            {formatPercent(data.model.holdout_accuracy * 100, 0)}
+          </strong>{" "}
+          (PhoBERT dùng riêng:{" "}
+          <strong className="text-slate-900 dark:text-white">
+            {formatPercent(data.model.baseline_accuracy * 100, 0)}
+          </strong>
+          ). Đây là tín hiệu tham khảo, không thay thế việc đọc tin gốc.
         </span>
       </p>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      {/* 1. Hàng trên cùng: Cảm xúc tin 90 ngày & Từ khóa nổi bật */}
+      <div className="grid gap-6 lg:grid-cols-2">
         <SentimentOverview data={data} />
         <KeywordCloud keywords={data.keywords} />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <div className="flex min-w-0 flex-col gap-4">
-          <HighlightsCard items={data.highlights} />
-          <NewsListCard items={data.news} />
-        </div>
-        {/* Cột tin rất dài: thẻ BCTN co theo nội dung và bám theo khi cuộn */}
-        <div className="min-w-0 xl:sticky xl:top-20 xl:self-start">
-          <AnnualReportCard report={data.annual_report} ticker={data.ticker} />
-        </div>
+      {/* 2. Tin nổi bật - Chiếm trọn không gian ngang */}
+      <div className="w-full">
+        <HighlightsCard items={data.highlights} />
+      </div>
+
+      {/* 3. Toàn bộ tin tức - Chiếm trọn không gian ngang */}
+      <div className="w-full">
+        <NewsListCard items={data.news} />
+      </div>
+
+      {/* 4. Báo cáo thường niên - Ở dưới cùng, chiếm trọn không gian ngang */}
+      <div className="w-full">
+        <AnnualReportCard report={data.annual_report} ticker={data.ticker} />
       </div>
     </div>
   );
