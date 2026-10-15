@@ -30,7 +30,7 @@ from app.services.financial_templates import (
 
 logger = logging.getLogger(__name__)
 
-MINER_VERSION = "1.2"
+MINER_VERSION = "1.6"
 MAX_SCAN_PAGES = 25
 
 # ---------------------------------------------------------------- Kiểm toán (VSA 700 / 705 / 706 / 2410)
@@ -82,11 +82,13 @@ class Box:
 class PdfReader:
     """Một trang = lớp chữ gốc nếu có (nhanh, chính xác), ngược lại OCR qua arminer/EasyOCR. Có cache."""
 
-    def __init__(self, pdf_path: str | Path, ocr: bool = True, cache_dir: str | Path | None = None):
+    def __init__(self, pdf_path: str | Path, ocr: bool = True, cache_dir: str | Path | None = None,
+                 *, force_ocr: bool = False):
         import pymupdf
 
         self.doc = pymupdf.open(str(pdf_path))
         self.ocr = ocr
+        self.force_ocr = force_ocr
         self.ocr_pages: set[int] = set()
         self._text: dict[int, str] = {}
         self._boxes: dict[int, list[Box]] = {}
@@ -97,7 +99,7 @@ class PdfReader:
         if cache_dir is not None:
             from app.services.annual_report_miner import file_sha256
 
-            self._cache = Path(cache_dir) / file_sha256(pdf_path)[:16]
+            self._cache = Path(cache_dir) / file_sha256(pdf_path)[:16] / f"reader_v2_{int(force_ocr)}"
             self._cache.mkdir(parents=True, exist_ok=True)
 
     def _cached(self, kind: str, pno: int, compute: Callable[[], Any]) -> Any:
@@ -107,9 +109,15 @@ class PdfReader:
             return compute()
         path = self._cache / f"{kind}_{pno}.json"
         if path.exists():
-            return json.loads(path.read_text(encoding="utf-8"))
+            try:
+                return json.loads(path.read_text(encoding="utf-8"))
+            except (ValueError, OSError):
+                logger.warning("Đọc lại cache chưa hoàn chỉnh: %s", path.name)
         value = compute()
-        path.write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
+        from uuid import uuid4
+        tmp = path.with_suffix(f".{uuid4().hex}.tmp")
+        tmp.write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(path)
         return value
 
     @property
@@ -120,7 +128,23 @@ class PdfReader:
         return unicodedata.normalize("NFC", self.doc[pno].get_text())
 
     def has_text(self, pno: int) -> bool:
-        return len(self._native(pno).strip()) >= 200
+        return not self.force_ocr and self.native_text_usable(self._native(pno))
+
+    @classmethod
+    def native_text_usable(cls, text: str) -> bool:
+        tokens = re.findall(r"[a-z]+", unaccent(text))
+        useful = sum(t in cls._VOCAB for t in tokens)
+        letters = [c for c in text if c.isalpha()]
+        accent_ratio = sum(ord(c) > 127 for c in letters) / max(1, len(letters))
+        words = re.findall(r"\w+", text)
+        broken_case = sum(sum(c.isupper() for c in w) > 2 and any(c.islower() for c in w)
+                          for w in words) / max(1, len(words))
+        vocabulary_ok = useful >= 5 and useful / max(1, len(tokens)) >= 0.25
+        unicode_ok = accent_ratio >= 0.08 and broken_case < 0.02
+        return len(text.strip()) >= 200 and (vocabulary_ok or unicode_ok) and "\ufffd" not in text and not cls._garbled(text)
+
+    def close(self) -> None:
+        self.doc.close()
 
     def _reader(self):
         from app.services.annual_report_miner import _ocr_engine
@@ -140,7 +164,9 @@ class PdfReader:
     # Từ tiếng Việt (không dấu) luôn có trên trang BCTC - dùng chấm điểm hướng xoay ảnh
     _VOCAB = frozenset(
         "bao cao tai chinh cong ty co phan nam ngay thang quy ket qua kinh doanh hoat dong hop nhat theo cua va "
-        "loi nhuan doanh thu chi phi thue tong von ma so thuyet minh tien".split()
+        "loi nhuan doanh thu chi phi thue tong von ma so thuyet minh tien ngan hang lai nhap trieu dong "
+        "kiem toan soat xet chung toi trung thuc hop ly "
+        "the financial statements income profit loss cash flows company year ended of and to in".split()
     )
 
     @classmethod
@@ -172,7 +198,7 @@ class PdfReader:
 
         def read(rotation: int) -> str:
             self._rotation[pno] = rotation
-            return " ".join(reader.readtext(self._ocr_image(pno, dpi=110, top_fraction=0.45), detail=0, paragraph=True))
+            return " ".join(reader.readtext(self._ocr_image(pno, dpi=170, top_fraction=0.45), detail=0, paragraph=True))
 
         text = read(0)
         if self._garbled(text):
@@ -197,9 +223,10 @@ class PdfReader:
                 self.title(pno)  # bảo đảm đã biết góc xoay của trang
 
                 def ocr_text() -> str:
-                    engine, reader = self._reader()
-                    lines = reader.readtext(self._ocr_image(pno, dpi=170), detail=0, paragraph=True)
-                    return engine._postprocess_vietnamese("\n".join(lines))
+                    _, reader = self._reader()
+                    # Retain source evidence; never "correct" numbers or quotations with a spelling dictionary.
+                    lines = reader.readtext(self._ocr_image(pno, dpi=260), detail=0, paragraph=True)
+                    return "\n".join(lines)
 
                 self._text[pno] = self._cached("text", pno, ocr_text)
                 self.ocr_pages.add(pno + 1)
@@ -220,7 +247,7 @@ class PdfReader:
 
                 def ocr_boxes() -> list[list[Any]]:
                     _, reader = self._reader()
-                    result = reader.readtext(self._ocr_image(pno, dpi=200), detail=1, paragraph=False)
+                    result = reader.readtext(self._ocr_image(pno, dpi=260), detail=1, paragraph=False)
                     return [
                         [float(min(p[0] for p in pts)), float(min(p[1] for p in pts)),
                          float(max(p[0] for p in pts)), float(max(p[1] for p in pts)), text]
@@ -242,11 +269,11 @@ INCOME_TITLES = ("ket qua hoat dong kinh doanh", "bao cao ket qua hoat dong", "b
 STATEMENT_TITLES = ("bang can doi ke toan", "luu chuyen tien te", "thuyet minh bao cao tai chinh")
 
 
-def locate_pages(reader: PdfReader) -> dict[str, list[int]]:
+def locate_pages(reader: PdfReader, scan_all: bool = False) -> dict[str, list[int]]:
     """{'audit': [trang 0-based], 'income': [trang]}. Bỏ qua trang mục lục (liệt kê mọi báo cáo)."""
     audit: list[int] = []
     income: list[int] = []
-    for pno in range(min(reader.page_count, MAX_SCAN_PAGES)):
+    for pno in range(reader.page_count if scan_all else min(reader.page_count, MAX_SCAN_PAGES)):
         # OCR hay chèn gạch giữa hai chữ ("ket qua hoat - dong") -> bỏ trước khi so khớp cụm từ
         title = re.sub(r"(?<=[a-z]) ?- ?(?=[a-z])", " ", unaccent(reader.title(pno)))
         # Mục lục liệt kê mọi mẫu biểu; OCR hay đọc "NỘI DUNG" thành "NỘl DUNG" -> chấp nhận "no[il] dung"
@@ -272,7 +299,7 @@ def locate_pages(reader: PdfReader) -> dict[str, list[int]]:
         # KQKD theo số hiệu mẫu: doanh nghiệp B02-DN; tổ chức tín dụng B03/TCTD (B02/TCTD là bảng cân đối).
         # OCR hay đọc "B03" thành "bo3" -> chấp nhận chữ o thay số 0
         if "tctd" in title:
-            by_form = bool(re.search(r"\bb ?[o0]?[3j8] ?[/i]? ?tctd", title))  # OCR: "B03/" -> "bo3i", "boji"
+            by_form = bool(re.search(r"\bb ?[o0]?[3j8] ?a? ?[/i]? ?tctd", title))
         else:
             by_form = bool(re.search(r"mau( so)?:? ?b ?[o0]?2\b", title))
         is_income = not statement and (by_form or (any(t in head for t in INCOME_TITLES) and not audit_context))
@@ -307,7 +334,7 @@ def analyze_audit(texts: list[str], assurance: str | None) -> dict[str, Any]:
         opinion = "ADVERSE"
     elif re.search(r"(y kien|ket luan)( kiem toan| soat xet)? ngoai tru|co so cua (y kien|ket luan).{0,20}ngoai tru|ngoai tru (anh huong|nhung anh huong)", plain):
         opinion = "QUALIFIED"
-    elif "trung thuc va hop ly" in plain or "y kien cua kiem toan vien" in plain or "ket luan cua kiem toan vien" in plain:
+    elif re.search(r"(?:theo y kien|theo ket luan|chung toi khong (?:thay|nhan thay)).{0,1200}trung thuc va hop ly", plain):
         opinion = "UNMODIFIED"
     else:
         opinion = "UNKNOWN"
@@ -373,12 +400,38 @@ def _section_after(text: str, heading: str, limit: int = 600) -> str | None:
 # ====================================================================== Bảng KQKD
 
 
-NUMBER_RE = re.compile(r"^\(?-?\d{1,3}(?:[.,\s]?\d{3})+\)?$|^\(?-?\d{4,}\)?$")
+NUMBER_RE = re.compile(r"^\(?-?(?:\d{1,3}(?:[.,\s]\d{3})+|\d+)\)?$")
 CODE_RE = re.compile(r"^(\d{2})[.,:]?$")
 UNIT_RE = {
+    1_000_000_000: re.compile(r"\bty (dong|vnd)\b|billion"),
     1_000_000: re.compile(r"trieu (dong|vnd|vnđ)|don vi tinh:? ?trieu|(vnd|dong) ?trieu|million"),
     1_000: re.compile(r"nghin (dong|vnd)|ngan dong|\(000 ?(vnd|dong)\)|vnd ?'?000"),
 }
+
+
+def detect_unit(text: str) -> tuple[int, bool]:
+    plain = unaccent(text)
+    for factor, pattern in UNIT_RE.items():
+        if pattern.search(plain):
+            return factor, True
+    # Do not infer the table unit from the EPS label "đồng/cổ phiếu".
+    return 1, bool(re.search(r"don vi(?: tinh)?:?\s*(?:dong|vnd)\b|\bunit:?\s*vnd\b", plain))
+
+
+def detect_period_basis(text: str, columns: int) -> str:
+    """Kỳ của hai cột số đầu (kỳ này / cùng kỳ) - cần biết trước khi chọn số VCI để đối chiếu.
+
+    QUARTER: số riêng của quý; CUMULATIVE: lũy kế 6/9 tháng; UNKNOWN: không đủ căn cứ, không được đoán.
+    """
+    plain = unaccent(text)
+    cumulative = re.search(r"\b(sau|chin|6|9) thang\b|ban nien|luy ke", plain)
+    if columns >= 4 and cumulative:
+        return "QUARTER"  # bố cục quý: quý này, quý trước | lũy kế năm nay, lũy kế năm trước
+    if cumulative:
+        return "CUMULATIVE"
+    if re.search(r"\bquy (i{1,3}|iv|[1-4])\b", plain):
+        return "QUARTER"
+    return "UNKNOWN"
 
 
 def parse_number(text: str) -> int | None:
@@ -452,12 +505,7 @@ def parse_income_statement(
         return i if abs(cols[i] - b.x1) <= width * 0.03 else None
 
     # 2. Dòng: nhãn (bên trái cột mã/thuyết minh), mã số in (2 chữ số), giá trị theo cột
-    multiplier = 1
-    plain_page = unaccent(page_text)
-    for factor, pattern in UNIT_RE.items():
-        if pattern.search(plain_page):
-            multiplier = factor
-            break
+    multiplier, unit_confirmed = detect_unit(page_text)
 
     rows: list[dict[str, Any]] = []
     pending: dict[str, Any] = {"label": [], "printed_code": None}
@@ -475,6 +523,12 @@ def parse_income_statement(
                     label_parts.append(text)
             elif (v := parse_number(text)) is not None and (col := column_of(b)) is not None:
                 values.setdefault(col, v)
+        fragment = unaccent(" ".join(label_parts)).strip(" .:-")
+        if not values and not printed and rows and not pending["label"] and fragment in {
+            "hien hanh", "hoan lai", "tuong tu", "ngan hang me", "cong ty me", "khong kiem soat",
+        }:
+            rows[-1]["label"] += label_parts
+            continue
         if printed and pending["printed_code"]:
             # dòng mới có mã riêng trong khi dòng trước chưa nhận được số (vd "-", hoặc OCR đọc hỏng số)
             # -> chốt dòng trước, không để tên của nó dồn sang dòng này
@@ -507,8 +561,11 @@ def parse_income_statement(
             "label": spec.label,
             "source_label": row["label_text"][:120],
             "printed_code": row["printed_code"],
-            "current": row["values"][0] * scale if 0 in row["values"] else None,
-            "previous": row["values"][1] * scale if 1 in row["values"] else None,
+            "raw_current": row["values"].get(0), "raw_previous": row["values"].get(1),
+            # Nguồn đơn vị của riêng dòng này: số đọc từ trang nào, quy đổi theo hệ số nào
+            "unit_multiplier": scale, "unit_confirmed": bool(unit_confirmed or spec.per_share),
+            "current": row["values"][0] * scale if 0 in row["values"] and (unit_confirmed or spec.per_share) else None,
+            "previous": row["values"][1] * scale if 1 in row["values"] and (unit_confirmed or spec.per_share) else None,
         }
     if len(found) < min_lines:
         return None
@@ -520,25 +577,38 @@ def parse_income_statement(
         "template": template,
         "template_name": TEMPLATE_NAMES[template],
         "unit_multiplier": multiplier,
+        "unit_confirmed": unit_confirmed,
         "columns": len(cols),
+        "period_basis": detect_period_basis(page_text, len(cols)),
         "standard_codes": standard,
         "lines": lines_out,
-        "missing_key_lines": [k for k in KEY_LINES[template] if k not in found],
-        "checks": check_identities(template, {l["key"]: l["current"] for l in lines_out if l["current"] is not None}),
+        "missing_key_lines": [k for k in KEY_LINES[template] if k not in found or found[k]["current"] is None],
+        "checks": check_identities(template, {l["key"]: l["current"] for l in lines_out if l["current"] is not None},
+                                   multiplier),
     }
 
 
-def check_identities(template: str, values: dict[str, int]) -> list[dict[str, Any]]:
+def check_identities(template: str, values: dict[str, int], unit: int = 1, *, signed: bool = False) -> list[dict[str, Any]]:
+    """unit: hệ số đơn vị của bảng - sai số làm tròn cho phép là vài đơn vị in trên báo cáo, không phải số tiền cố định.
+
+    signed=True: số theo quy ước VCI - mọi khoản chi phí / thuế mang dấu âm, khoản được giảm mang dấu dương, nên
+    kết quả = tổng đại số các thành phần (vd quý lỗ có thuế TNDN được hoàn: LNST = LNTT + thuế)."""
     results = []
     for label, target, terms, optional in IDENTITIES[template]:
         if target not in values or any(k not in values and k not in optional for _, k in terms):
             continue
         actual = values[target]
-        tolerance = max(2_000_000, abs(actual) * 0.0005)
+        tolerance = max(2 * unit, abs(actual) * 0.0005)
         # Hai quy ước trình bày: doanh nghiệp ghi chi phí số dương, ngân hàng ghi chi phí trong ngoặc (số âm)
         printed = sum(sign * values.get(k, 0) for sign, k in terms)
         absolute = sum(values.get(k, 0) if sign > 0 else -abs(values.get(k, 0)) for sign, k in terms)
-        expected = printed if abs(printed - actual) <= tolerance else absolute
+        signed_tax = target == "net_profit_loss_after_tax" and values.get("business_income_tax_current", 0) < 0 and any(k == "business_income_tax_current" for _, k in terms)
+        algebraic = sum(values.get(k, 0) for _, k in terms)
+        if signed:
+            expected = algebraic if abs(algebraic - actual) <= tolerance else absolute
+        else:
+            expected = (algebraic if signed_tax else
+                        printed if abs(printed - actual) <= tolerance else absolute)
         results.append({"formula": label, "ok": abs(expected - actual) <= tolerance, "expected": expected, "actual": actual})
     return results
 
@@ -553,23 +623,31 @@ def compare_with_reference(
     if not reference:
         return []
     allowed = {s.key for s in TEMPLATES[template] if s.reference}
+    expenses = {s.key for s in TEMPLATES[template] if s.key.endswith("expenses") or s.key in {
+        "cost_of_sales", "sales_deductions", "provision_for_credit_losses", "business_income_tax_current",
+        "business_income_tax_deferred", "general_and_admin_expenses", "general_and_administrative_expenses",
+        "minority_interest", "minority_interests",  # VCI uses opposite allocation signs for NCI
+        "expense_from_financial_activities", "operating_expense",  # CTCK: VCI ghi chi phí số âm, KBS / BCTC số dương
+    }}
     out = []
     for line in lines:
         ref = reference.get(line["key"])
         if line["key"] not in allowed or ref is None or line["current"] is None:
             continue
-        pdf_value, ref_value = abs(line["current"]), abs(float(ref))
+        pdf_value, ref_value = float(line["current"]), float(ref)
+        if line["key"] in expenses:
+            pdf_value, ref_value = abs(pdf_value), abs(ref_value)
         if ref_value == 0 and line["key"].startswith("eps"):
             continue  # VCI để EPS = 0 với ngân hàng / CTCK
         diff = abs(pdf_value - ref_value)
-        base = max(ref_value, 1.0)
+        base = max(abs(ref_value), 1.0)
         out.append({
             "key": line["key"],
             "label": line["label"],
             "pdf": line["current"],
             "reference": float(ref),
             "diff_pct": round(diff / base * 100, 3),
-            "match": diff <= max(1_000_000, base * 0.001),  # lệch <= 0,1% hoặc 1 triệu đồng
+            "match": diff <= max(1 if line["key"].startswith("eps") else 1_000_000, base * 0.001),
         })
     return out
 
@@ -577,19 +655,70 @@ def compare_with_reference(
 # ====================================================================== Điều phối
 
 
+def _rescale(line: dict, multiplier: int, source: str) -> None:
+    """Quy đổi lại từ số gốc (raw) theo đơn vị kế thừa từ trang khác của cùng bảng."""
+    for period in ("current", "previous"):
+        raw = line.get("raw_" + period)
+        line[period] = raw * multiplier if raw is not None else None
+    line.update(unit_multiplier=multiplier, unit_confirmed=True, unit_source=source)
+
+
+def merge_income_statements(income: dict, extra: dict) -> None:
+    """Continue one table without mixing currencies or overwriting an already read value."""
+    if income.get("unit_confirmed") and extra.get("unit_confirmed") and income["unit_multiplier"] != extra["unit_multiplier"]:
+        income.setdefault("merge_warnings", []).append("Đơn vị khác nhau giữa các trang KQKD; chưa ghép số")
+        return
+    if income.get("period_basis", "UNKNOWN") != "UNKNOWN" and extra.get("period_basis", "UNKNOWN") not in ("UNKNOWN", income["period_basis"]):
+        income.setdefault("merge_warnings", []).append("Kỳ của các cột khác nhau giữa các trang; chưa ghép số")
+        return
+    if not income.get("unit_confirmed") and extra.get("unit_confirmed"):
+        income["unit_multiplier"] = extra["unit_multiplier"]
+        income["unit_confirmed"] = True
+        for line in income["lines"]:
+            if not line["key"].startswith("eps"):
+                _rescale(line, income["unit_multiplier"], "bảng liên trang")
+    known = {l["key"]: l for l in income["lines"]}
+    for line in extra["lines"]:
+        if income.get("unit_confirmed") and not extra.get("unit_confirmed") and not line["key"].startswith("eps"):
+            _rescale(line, income["unit_multiplier"], "bảng liên trang")
+        old = known.get(line["key"])
+        if old is None:
+            income["lines"].append(line)
+            known[line["key"]] = line
+        elif old.get("current") is None:
+            old.update(line)
+        elif line.get("current") is not None and old["current"] != line["current"]:
+            income.setdefault("merge_warnings", []).append("Một chỉ tiêu có số khác nhau giữa các trang; cần đối chiếu PDF")
+    found = {l["key"] for l in income["lines"] if l.get("current") is not None}
+    income["missing_key_lines"] = [k for k in KEY_LINES[income["template"]] if k not in found]
+    income["checks"] = check_identities(income["template"], {l["key"]: l["current"] for l in income["lines"] if l.get("current") is not None},
+                                        income["unit_multiplier"])
+
+
 def mine_financial_statement(
     pdf_path: str | Path,
     assurance: str | None,
-    reference: dict[str, float] | None = None,
+    reference: dict[str, float] | Callable[[str], dict[str, float] | None] | None = None,
     company_type: str | None = None,
     ocr: bool = True,
     progress: Callable[[str], None] | None = None,
     cache_dir: str | Path | None = None,
+    *, force_ocr: bool = False, scan_all: bool = True,
 ) -> dict[str, Any]:
-    """company_type: CT / NH / CK / BH (loại hình VCI) -> chọn mẫu B02 tương ứng."""
-    reader = PdfReader(pdf_path, ocr=ocr, cache_dir=cache_dir)
+    """company_type: CT / NH / CK / BH (loại hình VCI) -> chọn mẫu B02 tương ứng.
+
+    reference: số VCI, hoặc hàm period_basis -> số VCI cùng kỳ với cột đọc được.
+    """
+    reader = PdfReader(pdf_path, ocr=ocr, cache_dir=cache_dir, force_ocr=force_ocr)
+    try:
+        return _mine_financial_reader(reader, pdf_path, assurance, reference, company_type, progress, scan_all)
+    finally:
+        reader.close()
+
+
+def _mine_financial_reader(reader, pdf_path, assurance, reference, company_type, progress, scan_all):
     say = progress or (lambda msg: logger.info(msg))
-    pages = locate_pages(reader)
+    pages = locate_pages(reader, scan_all=scan_all)
     say(f"{Path(pdf_path).name}: kiểm toán {[p + 1 for p in pages['audit']]}, KQKD {[p + 1 for p in pages['income']]}")
 
     audit = analyze_audit([reader.text(p) for p in pages["audit"]], assurance)
@@ -603,33 +732,36 @@ def mine_financial_statement(
         template = detect_template(company_type, unaccent(reader.title(pno)))
         # Trang đầu chỉ cần nhận ra 1 dòng: mẫu CTCK / TCTD dài 2-3 trang, trang đầu toàn chi tiết doanh thu
         income = parse_income_statement(reader.boxes(pno), page_text, template, min_lines=1)
-        # Bảng dài nhiều trang: còn thiếu chỉ tiêu chính thì đọc tiếp tối đa 2 trang nếu vẫn là KQKD
+        for line in (income or {}).get("lines", []):
+            line["page"] = pno + 1
+        # Bảng dài nhiều trang: luôn đọc tiếp tối đa 2 trang nếu vẫn là KQKD (dòng bổ sung, EPS ở trang sau)
         nxt = pno + 1
-        while income is not None and income["missing_key_lines"] and nxt < min(reader.page_count, pno + 3):
+        while income is not None and nxt < min(reader.page_count, pno + 3):
             next_title = unaccent(reader.title(nxt))
-            if "luu chuyen" in next_title or "can doi" in next_title or "von chu so huu" in next_title:
+            if any(t in next_title for t in ("luu chuyen", "can doi", "von chu so huu", "thuyet minh bao cao")):
                 break
             extra = parse_income_statement(reader.boxes(nxt), reader.text(nxt), template, min_lines=1)
             if extra:
-                known = {l["key"] for l in income["lines"]}
-                income["lines"] += [l for l in extra["lines"] if l["key"] not in known]
-                found = {l["key"] for l in income["lines"]}
-                income["missing_key_lines"] = [k for k in KEY_LINES[template] if k not in found]
-                income["checks"] = check_identities(
-                    template, {l["key"]: l["current"] for l in income["lines"] if l["current"] is not None}
-                )
+                for line in extra["lines"]:
+                    line["page"] = nxt + 1
+                merge_income_statements(income, extra)
                 income["last_page"] = nxt + 1
             nxt += 1
         if income is not None:
             income["page"] = pno + 1
-            income["reconciliation"] = compare_with_reference(income["lines"], reference, template)
+            # Số tham chiếu phụ thuộc kỳ của cột đọc được (quý riêng / lũy kế) -> chọn sau khi đã parse bảng
+            ref = reference(income.get("period_basis", "UNKNOWN")) if callable(reference) else reference
+            income["reconciliation"] = compare_with_reference(income["lines"], ref, template)
 
     warnings = []
     if not pages["income"]:
-        warnings.append(f"Không tìm thấy trang Báo cáo kết quả hoạt động kinh doanh trong {MAX_SCAN_PAGES} trang đầu")
+        warnings.append(f"Không tìm thấy trang KQKD sau khi kiểm tra {reader.page_count if scan_all else min(reader.page_count, MAX_SCAN_PAGES)} trang")
     elif income is None:
         warnings.append(f"Không đọc được bảng KQKD theo mẫu {TEMPLATE_NAMES[template]}")
     else:
+        warnings.extend(income.get("merge_warnings", []))
+        if not income.get("unit_confirmed"):
+            warnings.append("Chưa xác minh đơn vị tiền tệ; giữ số OCR gốc, chưa công bố số tiền quy đổi")
         if income["missing_key_lines"]:
             names = {s.key: s.label for s in TEMPLATES[template]}
             warnings.append("Thiếu chỉ tiêu: " + ", ".join(names[k] for k in income["missing_key_lines"]))
@@ -640,7 +772,7 @@ def mine_financial_statement(
         if mismatched:
             # Số trong PDF tự cân đối -> chênh lệch là giữa hai nguồn (vd VCI dùng số đã điều chỉnh), không phải lỗi đọc
             complete = len(income["checks"]) == len(IDENTITIES[template]) and not failed
-            cause = ("số trong PDF tự cân đối nên nhiều khả năng VCI dùng số liệu đã điều chỉnh" if complete
+            cause = ("cần kiểm tra kỳ, phiên bản và PDF gốc dù các phép tính đang cân đối" if complete
                      else "có thể do OCR đọc nhầm dòng / số, cần đối chiếu bản gốc")
             warnings.append(f"Lệch với dữ liệu hệ thống (VCI): {', '.join(mismatched)} - {cause}")
     if assurance and audit["opinion"] == "UNKNOWN":

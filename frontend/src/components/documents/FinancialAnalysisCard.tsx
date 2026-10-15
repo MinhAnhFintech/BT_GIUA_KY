@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, BadgeCheck, CircleSlash, ExternalLink, FileWarning, Info, ScanText, ShieldCheck, XCircle, FileText } from "lucide-react";
+import { AlertTriangle, BadgeCheck, CircleSlash, Database, ExternalLink, FileWarning, Info, ScanText, ShieldCheck, XCircle, FileText } from "lucide-react";
 
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -34,8 +34,15 @@ export function FinancialAnalysisCard({ analysis }: { analysis: FinancialAnalysi
   const recon = new Map((income?.reconciliation ?? []).map((r) => [r.key, r]));
   const checks = income?.checks ?? [];
   const checksOk = checks.filter((c) => c.ok).length;
+  // 0/0 phép kiểm tra = chưa kiểm chứng được, không phải "đạt"
+  const checksPass = checks.length > 0 && checksOk === checks.length;
   const matched = income?.reconciliation?.filter((r) => r.match).length ?? 0;
   const compared = income?.reconciliation?.length ?? 0;
+  // Số tiền chỉ lấy từ PDF khi đã đạt kiểm tra; ngược lại lấy từ VCI / KBS (figures_note ghi rõ nguồn)
+  const fromPdf = analysis.figures_source === "PDF";
+  const hidden = analysis.figures_source === "UNVERIFIED";
+  const refName = analysis.reference_source ?? "VCI";
+  const auditFromScan = audit.pages.some((p) => analysis.ocr_pages.includes(p));
 
   return (
     <Card className="border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 shadow-none">
@@ -49,7 +56,7 @@ export function FinancialAnalysisCard({ analysis }: { analysis: FinancialAnalysi
             <CardDescription className="text-xs text-slate-500 mt-1">
               {analysis.page_count} trang
               {analysis.ocr_pages.length > 0 && ` · OCR ${analysis.ocr_pages.length} trang scan (tr. ${analysis.ocr_pages.join(", ")})`}
-              {income && ` · KQKD trang ${income.page}${income.last_page ? `–${income.last_page}` : ""}, mẫu ${income.template_name}`}
+              {income && fromPdf && ` · KQKD trang ${income.page}${income.last_page ? `–${income.last_page}` : ""}, mẫu ${income.template_name}`}
             </CardDescription>
           </div>
           <CardAction>
@@ -82,6 +89,9 @@ export function FinancialAnalysisCard({ analysis }: { analysis: FinancialAnalysi
           {audit.excerpt && (
             <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300 italic border-l-2 border-slate-300 dark:border-slate-700 pl-2.5 py-0.5 mt-1">
               “{audit.excerpt}”
+              {auditFromScan && (
+                <span className="not-italic text-[10px] text-slate-400"> (trích từ bản scan bằng OCR, có thể sai chính tả; xem PDF gốc)</span>
+              )}
             </p>
           )}
 
@@ -97,20 +107,35 @@ export function FinancialAnalysisCard({ analysis }: { analysis: FinancialAnalysi
         </section>
 
         {/* 2. KHỐI KQKD ĐỌC TỪ PDF + ĐỐI CHIẾU DỮ LIỆU */}
-        {income ? (
+        {analysis.figures_note && (
+          <p
+            className={cn(
+              "flex items-start gap-2 rounded-lg border p-2.5 text-xs font-semibold",
+              fromPdf
+                ? "border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/50 dark:bg-emerald-950/20 text-emerald-900 dark:text-emerald-200"
+                : hidden
+                  ? "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/40 text-slate-600 dark:text-slate-300"
+                  : "border-sky-200 dark:border-sky-900/50 bg-sky-50/50 dark:bg-sky-950/20 text-sky-900 dark:text-sky-200"
+            )}
+          >
+            <Database className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+            {analysis.figures_note}
+          </p>
+        )}
+        {income && !hidden && income.lines.length > 0 ? (
           <section className="flex flex-col gap-3">
             {/* Thanh thông số kiểm tra nhanh */}
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold border-b border-slate-100 dark:border-slate-800/80 pb-2">
               <div className="flex items-center gap-4">
-                <span className={cn("inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border", checksOk === checks.length ? "text-emerald-700 bg-emerald-50 border-emerald-200 dark:text-emerald-300 dark:bg-emerald-950/50" : "text-amber-700 bg-amber-50 border-amber-200 dark:text-amber-300 dark:bg-amber-950/50")}>
-                  {checksOk === checks.length ? <BadgeCheck className="size-3.5" aria-hidden /> : <AlertTriangle className="size-3.5" aria-hidden />}
+                <span className={cn("inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border", checksPass ? "text-emerald-700 bg-emerald-50 border-emerald-200 dark:text-emerald-300 dark:bg-emerald-950/50" : "text-amber-700 bg-amber-50 border-amber-200 dark:text-amber-300 dark:bg-amber-950/50")}>
+                  {checksPass ? <BadgeCheck className="size-3.5" aria-hidden /> : <AlertTriangle className="size-3.5" aria-hidden />}
                   Kiểm tra số học: {checksOk}/{checks.length}
                 </span>
 
                 {compared > 0 && (
                   <span className={cn("inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border", matched === compared ? "text-emerald-700 bg-emerald-50 border-emerald-200 dark:text-emerald-300 dark:bg-emerald-950/50" : "text-amber-700 bg-amber-50 border-amber-200 dark:text-amber-300 dark:bg-amber-950/50")}>
                     {matched === compared ? <BadgeCheck className="size-3.5" aria-hidden /> : <AlertTriangle className="size-3.5" aria-hidden />}
-                    Đối chiếu VCI: {matched}/{compared}
+                    Đối chiếu {refName}: {matched}/{compared}
                   </span>
                 )}
               </div>
@@ -127,7 +152,7 @@ export function FinancialAnalysisCard({ analysis }: { analysis: FinancialAnalysi
                     <TableHead className="text-right font-extrabold text-slate-900 dark:text-slate-100 min-w-[100px]">Kỳ này</TableHead>
                     <TableHead className="text-right font-extrabold text-slate-900 dark:text-slate-100 min-w-[100px]">Cùng kỳ</TableHead>
                     <TableHead className="text-right font-extrabold text-slate-900 dark:text-slate-100 min-w-[80px]">+/−</TableHead>
-                    <TableHead className="font-extrabold text-slate-900 dark:text-slate-100 min-w-[140px]">Đối chiếu VCI</TableHead>
+                    <TableHead className="font-extrabold text-slate-900 dark:text-slate-100 min-w-[140px]">Đối chiếu {refName}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -160,7 +185,7 @@ export function FinancialAnalysisCard({ analysis }: { analysis: FinancialAnalysi
                           ) : (
                             <span
                               className="inline-flex items-center gap-1 font-bold text-amber-600 dark:text-amber-400"
-                              title={`VCI: ${money(line, r.reference)}`}
+                              title={`${refName}: ${money(line, r.reference)}`}
                             >
                               <AlertTriangle className="size-3.5" aria-hidden /> Lệch {formatNumber(r.diff_pct, 2)}%
                             </span>
@@ -193,7 +218,9 @@ export function FinancialAnalysisCard({ analysis }: { analysis: FinancialAnalysi
           </section>
         ) : (
           <p className="text-xs text-slate-400 italic p-3 rounded-lg border border-dashed border-slate-200 dark:border-slate-800 text-center">
-            Chưa bóc tách được bảng Kết quả kinh doanh từ file PDF này.
+            {analysis.figures_source === "UNVERIFIED"
+              ? "Số đọc từ PDF scan chưa đạt kiểm tra, và VCI / KBS chưa có số cùng kỳ, cùng phạm vi (vd BCTC công ty mẹ) nên tạm ẩn. Hãy xem PDF gốc."
+              : "Chưa bóc tách được bảng Kết quả kinh doanh từ file PDF này."}
           </p>
         )}
 
@@ -212,7 +239,7 @@ export function FinancialAnalysisCard({ analysis }: { analysis: FinancialAnalysi
           </div>
         )}
 
-        {analysis.ocr_pages.length > 0 && (
+        {fromPdf && analysis.ocr_pages.length > 0 && (
           <p className="flex items-center gap-1.5 text-[11px] text-slate-400 pt-1 border-t border-slate-100 dark:border-slate-800/80">
             <ScanText className="size-3.5 shrink-0 text-indigo-500" aria-hidden />
             Bản scan được đọc bằng mô hình OCR chuyên dụng; dữ liệu đã qua kiểm tra tính đúng đắn và đối chiếu tự động.

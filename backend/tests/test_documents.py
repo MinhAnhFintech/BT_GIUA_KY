@@ -229,6 +229,268 @@ def test_split_merged_numbers():
     assert parts[0].x1 < parts[1].x1 < parts[2].x1
 
 
+# ---------------------------------------------------------------- Các lỗi trong logs/db_integrity_check_20261015
+
+
+def test_unknown_unit_keeps_raw_and_does_not_publish_vnd():
+    boxes = [
+        *_row(100, "Doanh thu thuần", "10", ["99.000.000", "90.000.000"]),
+        *_row(130, "Tổng lợi nhuận kế toán trước thuế", "50", ["14.268.888", "13.000.000"]),
+        *_row(160, "Lợi nhuận sau thuế", "60", ["11.000.000", "10.000.000"]),
+    ]
+    result = fm.parse_income_statement(boxes, "Đơn vị: tricu VND", min_lines=1)  # OCR hỏng chữ "triệu"
+    pbt = {l["key"]: l for l in result["lines"]}["net_accounting_profit_loss_before_tax"]
+    assert result["unit_confirmed"] is False
+    assert pbt["current"] is None and pbt["raw_current"] == 14_268_888 and pbt["unit_confirmed"] is False
+    assert "net_accounting_profit_loss_before_tax" in result["missing_key_lines"]
+
+
+def test_wrapped_label_tail_stays_with_previous_row():
+    boxes = [
+        *_row(100, "Chi phí thuế TNDN", None, ["10.000.000", "9.000.000"]),
+        Box(280, 120, 700, 138, "hiện hành"),
+        *_row(150, "Chi phí thuế TNDN", None, ["1.000.000", "1.000.000"]),
+        Box(280, 170, 700, 188, "hoãn lại"),
+        *_row(200, "Lợi nhuận sau thuế", None, ["80.000.000", "81.000.000"]),
+    ]
+    lines = {l["key"]: l["raw_current"] for l in fm.parse_income_statement(boxes, "Đơn vị: đồng", "NH", 1)["lines"]}
+    assert lines == {"business_income_tax_current": 10_000_000, "business_income_tax_deferred": 1_000_000,
+                     "net_profit_loss_after_tax": 80_000_000}
+
+
+def test_merge_pages_inherits_unit_and_fills_null_values():
+    income = {"template": "DN", "unit_multiplier": 1_000_000, "unit_confirmed": True, "period_basis": "UNKNOWN",
+              "lines": [{"key": "net_sales", "current": 100_000_000_000, "raw_current": 100_000},
+                        {"key": "gross_profit", "current": None, "raw_current": None}]}
+    extra = {"template": "DN", "unit_multiplier": 1, "unit_confirmed": False, "period_basis": "UNKNOWN",
+             "lines": [{"key": "net_profit_loss_after_tax", "current": None, "raw_current": 10_000},
+                       {"key": "gross_profit", "current": None, "raw_current": 30_000}]}
+    fm.merge_income_statements(income, extra)
+    values = {l["key"]: l["current"] for l in income["lines"]}
+    assert values["net_profit_loss_after_tax"] == 10_000_000_000 and values["gross_profit"] == 30_000_000_000
+
+    other = {"template": "DN", "unit_multiplier": 1_000, "unit_confirmed": True, "period_basis": "UNKNOWN",
+             "lines": [{"key": "sales", "current": 5_000, "raw_current": 5}]}
+    fm.merge_income_statements(income, other)  # hai trang khai báo hai đơn vị khác nhau -> không ghép
+    assert "sales" not in {l["key"] for l in income["lines"]} and income["merge_warnings"]
+
+
+def test_reconciliation_eps_and_profit_sign_are_strict():
+    eps = fm.compare_with_reference([{"key": "eps_basic_vnd", "label": "EPS", "current": 1584}], {"eps_basic_vnd": 3584.0}, "DN")
+    loss = fm.compare_with_reference([{"key": "net_profit_loss_after_tax", "label": "LNST", "current": -10**12}],
+                                     {"net_profit_loss_after_tax": 1e12}, "DN")
+    assert not eps[0]["match"] and not loss[0]["match"]
+
+
+def test_small_numbers_and_identity_tolerance_follow_unit():
+    assert [fm.parse_number(s) for s in ("0", "75", "999", "(5)")] == [0, 75, 999, -5]
+    values = {"net_sales": 1_000_000_000, "cost_of_sales": 600_000_000, "gross_profit": 398_500_000}
+    assert [c["ok"] for c in fm.check_identities("DN", values)] == [False]  # lệch 1,5 triệu đồng trong bảng VND
+    assert [c["ok"] for c in fm.check_identities("DN", {k: v // 1_000_000 * 1_000_000 for k, v in values.items()},
+                                                 unit=1_000_000)] == [True]  # làm tròn 1-2 đơn vị triệu
+
+
+def test_audit_heading_alone_is_not_unmodified():
+    assert fm.analyze_audit(["Ý kiến của kiểm toán viên"], "AUDITED")["opinion"] == "UNKNOWN"
+
+
+@pytest.mark.parametrize("text, cols, basis", [
+    ("Quý 2 năm 2025 Lũy kế từ đầu năm", 4, "QUARTER"),
+    ("Cho kỳ kế toán sáu tháng kết thúc ngày 30/6/2025", 2, "CUMULATIVE"),
+    ("Quý II năm 2025", 2, "QUARTER"),
+    ("Năm 2025 Năm 2024", 2, "UNKNOWN"),
+])
+def test_period_basis(text, cols, basis):
+    assert fm.detect_period_basis(text, cols) == basis
+
+
+def test_reference_requires_known_period_for_reviewed_q2():
+    service = DocumentService.__new__(DocumentService)
+    q2 = SimpleNamespace(consolidated=True, year=2025, quarter=2, assurance="REVIEWED")
+    q3 = SimpleNamespace(consolidated=True, year=2025, quarter=3, assurance=None)
+    assert service._reference(1, q2, period_basis="UNKNOWN")[0] is None
+    assert service._reference(1, q3, period_basis="CUMULATIVE")[0] is None
+
+
+def _extraction(lines: list[dict], *, unit_confirmed: bool = True, version: str = fm.MINER_VERSION) -> dict:
+    return {
+        "miner_version": version, "page_count": 10, "ocr_pages": [], "warnings": [],
+        "audit": {"opinion": "UNMODIFIED", "opinion_label": "x", "auditor": None, "excerpt": None,
+                  "emphasis_of_matter": None, "pages": []},
+        "income_statement": {
+            "template": "DN", "template_name": "B02-DN", "unit_multiplier": 1, "unit_confirmed": unit_confirmed,
+            "columns": 2, "page": 5, "standard_codes": True, "missing_key_lines": [], "checks": [],
+            "lines": [{"code": None, "label": l["key"], "source_label": l["key"], "printed_code": None, "previous": None, **l}
+                      for l in lines],
+        },
+    }
+
+
+def test_empty_or_unverified_result_never_replaces_good_one():
+    from app.services.document_quality import prefer_candidate, version_tuple
+
+    good = _extraction([{"key": "net_profit_loss_after_tax", "current": 10}])
+    empty = {**good, "income_statement": None}
+    assert not prefer_candidate(good, empty)
+    assert not prefer_candidate(good, _extraction([{"key": "net_profit_loss_after_tax", "current": 10}], unit_confirmed=False))
+    assert not prefer_candidate(_extraction([{"key": "net_profit_loss_after_tax", "current": 10}], version="9.0"), good)
+    assert version_tuple("1.10") > version_tuple("1.9") and version_tuple(None) == ()
+
+
+def test_is_current_accepts_newer_miner_but_not_incomplete():
+    newer = SimpleNamespace(category=dc.Category.FINANCIAL_STATEMENT,
+                            extracted_data=_extraction([{"key": "net_sales", "current": 1}], version="99.0"))
+    assert not DocumentService._is_current(newer)  # còn thiếu chỉ tiêu chính -> cần xử lý lại
+    annual = SimpleNamespace(category=dc.Category.ANNUAL_REPORT, extracted_data={"miner_version": "99.0"})
+    assert DocumentService._is_current(annual)
+
+
+def _db_with(statements: dict[tuple[int, int], dict]):
+    """DB giả: financial_ratios theo (năm, quý) -> income_statement của VCI."""
+    class Result:
+        def __init__(self, row):
+            self.row = row
+
+        def first(self):
+            return self.row
+
+    class DB:
+        def scalars(self, stmt):
+            params = stmt.compile().params
+            year = next(v for k, v in params.items() if k.startswith("year"))
+            quarter = next(v for k, v in params.items() if k.startswith("quarter"))
+            data = statements.get((year, quarter))
+            return Result(SimpleNamespace(raw_data={"statements": {"income_statement": data}}) if data else None)
+    return DB()
+
+
+def test_untrusted_ocr_figures_come_from_structured_sources(monkeypatch):
+    from app.services import statement_sources as ss
+    from app.services.document_quality import for_response
+    from app.schemas.document import FinancialExtraction
+
+    data = _extraction([{"key": "net_profit_loss_after_tax", "current": 10}])  # không có phép kiểm tra -> chưa đạt
+    vci = {(2025, 0): {"net_sales": 1_000e9, "cost_of_sales": -600e9, "gross_profit": 400e9,
+                       "net_profit_loss_after_tax": 90e9, "attributable_to_parent_company": 90e9},
+           (2024, 0): {"net_sales": 900e9, "net_profit_loss_after_tax": 70e9}}
+    kbs = [{"year": 2025, "quarter": 0, "scope": "HN", "values": {"net_sales": 1_000e9, "net_profit_loss_after_tax": 90e9}}]
+    monkeypatch.setattr(ss, "kbs_periods", lambda ticker, template, term: kbs)
+    stock = SimpleNamespace(id=1, ticker="X", company_type="CT")
+    doc = SimpleNamespace(year=2025, quarter=0, consolidated=True)
+
+    shown = for_response(data, lambda basis, template: ss.figures_for(_db_with(vci), stock, doc, basis, template))
+    lines = {l["key"]: l for l in shown["income_statement"]["lines"]}
+    # KBS là nguồn chính (khớp PDF ở các kỳ hai nguồn lệch); KBS không có năm trước -> cột cùng kỳ lấy từ VCI
+    assert shown["figures_source"] == "KBS" and shown["reference_source"] == "VCI"
+    assert lines["net_profit_loss_after_tax"]["current"] == 90e9 and lines["net_profit_loss_after_tax"]["previous"] == 70e9
+    assert shown["figures_note"].startswith("Nguồn số liệu: KBS (KB Securities), năm 2025 (hợp nhất, cột cùng kỳ từ VCI")
+    assert "khớp 2/2" in shown["figures_note"]
+    assert all(c["ok"] for c in shown["income_statement"]["checks"])
+    assert data["income_statement"]["lines"][0]["current"] == 10  # không sửa dữ liệu gốc
+    FinancialExtraction.model_validate(shown)
+
+    # BCTC công ty mẹ: VCI là số hợp nhất -> không dùng; KBS cũng là hợp nhất -> ẩn số
+    parent = SimpleNamespace(year=2025, quarter=0, consolidated=False)
+    hidden = for_response(data, lambda basis, template: ss.figures_for(_db_with(vci), stock, parent, basis, template))
+    assert hidden["figures_source"] == "UNVERIFIED" and hidden["income_statement"]["lines"] == []
+
+
+def test_unbalanced_primary_source_falls_back_to_balanced_one(monkeypatch):
+    from app.services import statement_sources as ss
+
+    # MCH 2025: KBS ghi dòng LNST trùng số cổ đông mẹ -> LNST ≠ mẹ + không kiểm soát; VCI cân -> dùng VCI
+    vci = {(2025, 0): {"net_profit_loss_after_tax": 6_861e9, "attributable_to_parent_company": 6_764e9,
+                       "minority_interests": 97e9}}
+    kbs = [{"year": 2025, "quarter": 0, "scope": "HN", "values": {
+        "net_profit_loss_after_tax": 6_764e9, "attributable_to_parent_company": 6_764e9, "minority_interests": 97e9}}]
+    monkeypatch.setattr(ss, "kbs_periods", lambda ticker, template, term: kbs)
+    result = ss.figures_for(_db_with(vci), SimpleNamespace(id=1, ticker="MCH", company_type="CT"),
+                            SimpleNamespace(year=2025, quarter=0, consolidated=True), "UNKNOWN", "DN")
+    assert result["source"] == "VCI" and all(c["ok"] for c in result["income_statement"]["checks"])
+
+
+def test_signed_identity_for_loss_quarter_with_tax_credit():
+    # STB quý 4/2025 (số VCI): lỗ trước thuế 3.360 tỷ, thuế TNDN được giảm 607,7 tỷ -> LNST = LNTT + thuế
+    values = {"net_accounting_profit_loss_before_tax": -3_360.14e9, "business_income_tax_expenses": 607.68e9,
+              "net_profit_loss_after_tax": -2_752.46e9}
+    assert all(c["ok"] for c in fm.check_identities("NH", values, signed=True))
+
+
+def test_vci_minority_sign_follows_statement_presentation():
+    from app.services import statement_sources as ss
+
+    db = _db_with({(2025, 0): {"net_profit_loss_after_tax": 100.0, "attributable_to_parent_company": 90.0,
+                               "minority_interest": -10.0}})
+    values = ss.vci_statement(db, 1, 2025, 0)
+    assert values["minority_interest"] == 10.0
+    assert all(c["ok"] for c in fm.check_identities("NH", values))
+
+
+def test_parse_kbs_stops_at_duplicated_period_and_scales_units():
+    from app.services.statement_sources import parse_kbs
+
+    head = [(2026, "Q2"), (2026, "Q1"), (2025, "Q4"), (2025, "Q4")]
+    response = {
+        "Head": [{"ID": i % 2 + 1, "YearPeriod": y, "TermCode": t, "United": "HN", "AuditedStatus": "CKT"}
+                 for i, (y, t) in enumerate(head)],
+        "Content": {"Kết quả kinh doanh": [
+            {"Name": "XI. Tổng lợi nhuận trước thuế (IX-X)", "Value1": 3_000, "Value2": 2_000, "Value3": 9, "Value4": 9},
+            {"Name": "VIII. Chi phí hoạt động", "Value1": 500, "Value2": 400, "Value3": 9, "Value4": 9},
+            {"Name": "XIII. Lợi nhuận sau thuế (XI-XII)", "Value1": 2_400, "Value2": 1_600, "Value3": 9, "Value4": 9},
+            {"Name": "Lãi cơ bản trên cổ phiếu (BCTC) (VNÐ)", "Value1": 844, "Value2": 763, "Value3": 9, "Value4": 9},
+        ]},
+    }
+    periods = parse_kbs(response, "NH")
+    # cột 3 có ID quay lại 1 (khối mới, số không khớp nhãn "2025 Q4") -> chỉ nhận khối đầu
+    assert [(p["year"], p["quarter"]) for p in periods] == [(2026, 2), (2026, 1)]
+    assert periods[0]["values"] == {"net_accounting_profit_loss_before_tax": 3_000_000, "general_and_admin_expenses": 500_000,
+                                    "net_profit_loss_after_tax": 2_400_000, "eps_basic_vnd": 844}
+
+
+def test_trusted_ocr_figures_stay_pdf():
+    from app.services.document_quality import for_response
+
+    data = _extraction([{"key": "net_sales", "current": 1_000}, {"key": "cost_of_sales", "current": 600},
+                        {"key": "gross_profit", "current": 400}])
+    data["income_statement"]["unit_multiplier"] = 1_000_000
+    for l in data["income_statement"]["lines"]:
+        l["current"] *= 1_000_000_000
+    data["income_statement"]["checks"] = [{"formula": "x", "ok": True, "expected": 1, "actual": 1}]
+    # đủ chỉ tiêu chính để qua kiểm tra cơ bản
+    for key in ("net_accounting_profit_loss_before_tax", "net_profit_loss_after_tax"):
+        data["income_statement"]["lines"].append({"code": None, "label": key, "source_label": key, "printed_code": None,
+                                                  "previous": None, "key": key, "current": 1})
+    result = for_response(data, lambda basis, template: pytest.fail("không được tra nguồn khác khi số PDF đã đạt"))
+    assert result["figures_source"] == "PDF"
+    assert result["figures_note"].startswith("Nguồn số liệu: PDF BCTC gốc (CafeF), trang 5")
+
+
+def test_documents_api_shows_broken_stored_result_with_other_source(monkeypatch):
+    from app.api import documents as api
+
+    good = _extraction([{"key": "net_profit_loss_after_tax", "current": 10}])
+    broken = _extraction([{"key": "net_profit_loss_after_tax", "current": 10}])
+    for field in ("unit_multiplier", "columns", "standard_codes"):  # dạng bản ghi MBB/SAB/VHM trong snapshot
+        broken["income_statement"].pop(field)
+
+    def doc(i, data):
+        return SimpleNamespace(id=i, stock_id=1, category=dc.Category.FINANCIAL_STATEMENT, title=f"BCTC {i}",
+                               url="https://x/a.pdf", period="2025", year=2025, quarter=0, consolidated=True,
+                               assurance="AUDITED", published_on=None, status=None, error_message=None,
+                               extracted_data=data)
+
+    docs = [doc(1, good), doc(2, broken)]
+    stock = SimpleNamespace(id=1, ticker="MBB", company_type="NH")
+    monkeypatch.setattr(api, "StockAnalysisService", lambda db: SimpleNamespace(get_stock=lambda t: stock))
+    monkeypatch.setattr(api, "InsightRepository", lambda db: SimpleNamespace(list_documents=lambda stock_id: docs))
+    monkeypatch.setattr(api, "figures_for", lambda db, stock, doc, basis, template: None)
+    data = api.documents("MBB", None, db=object()).data
+    assert [a.document.id for a in data.analyses] == [1, 2] and data.analysis_errors == []
+    broken_view = data.analyses[1]
+    assert broken_view.audit.opinion == "UNMODIFIED"  # ý kiến kiểm toán vẫn giữ
+    assert broken_view.figures_source == "UNVERIFIED" and broken_view.income_statement is None
+
+
 FPT_ANNUAL = Path(__file__).resolve().parents[1] / "data" / "documents" / "FPT" / "2025.pdf"
 
 

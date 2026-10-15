@@ -3,9 +3,10 @@
 from datetime import date
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 Opinion = Literal["UNMODIFIED", "QUALIFIED", "ADVERSE", "DISCLAIMER", "NOT_AUDITED", "UNKNOWN"]
+FiguresSource = Literal["PDF", "VCI", "KBS", "UNVERIFIED"]
 
 
 class DocumentSummary(BaseModel):
@@ -19,6 +20,8 @@ class DocumentSummary(BaseModel):
     compared: int | None = None
     risks: int | None = None
     themes: int | None = None
+    needs_review: bool = False
+    figures_source: FiguresSource | None = None
 
 
 class DocumentItem(BaseModel):
@@ -50,6 +53,7 @@ class AuditResult(BaseModel):
 
 
 class IncomeLine(BaseModel):
+    model_config = ConfigDict(extra="allow", allow_inf_nan=False)
     key: str
     code: str | None
     label: str
@@ -76,9 +80,12 @@ class ReconciliationRow(BaseModel):
 
 
 class IncomeStatement(BaseModel):
+    model_config = ConfigDict(extra="allow", allow_inf_nan=False)
     template: str
     template_name: str
-    unit_multiplier: int
+    unit_multiplier: Literal[1, 1000, 1000000, 1000000000]
+    unit_confirmed: bool | None = None
+    period_basis: Literal["QUARTER", "CUMULATIVE", "UNKNOWN"] = "UNKNOWN"
     columns: int
     page: int
     last_page: int | None = None
@@ -89,14 +96,36 @@ class IncomeStatement(BaseModel):
     reconciliation: list[ReconciliationRow] = []
 
 
-class FinancialAnalysis(BaseModel):
-    document: DocumentItem
+class ExtractionQuality(BaseModel):
+    basic_pass: bool = False
+    needs_review: bool = True
+    unit_confirmed: bool = False
+    reasons: list[str] = Field(default_factory=list)
+
+
+class FinancialExtraction(BaseModel):
+    model_config = ConfigDict(extra="allow", allow_inf_nan=False)
     page_count: int
     ocr_pages: list[int]
     audit: AuditResult
     income_statement: IncomeStatement | None
     reference_note: str | None = None
+    figures_source: FiguresSource | None = Field(
+        None, description="Nguồn số tiền hiển thị: PDF (OCR đã qua kiểm tra), VCI / KBS (thay số OCR chưa đạt), UNVERIFIED (ẩn)")
+    figures_note: str | None = Field(None, description="Dòng ghi nguồn số liệu đang hiển thị")
+    reference_source: Literal["VCI", "KBS"] | None = Field(None, description="Nguồn dùng để đối chiếu từng chỉ tiêu")
     warnings: list[str]
+    quality: ExtractionQuality | None = None
+
+
+class FinancialAnalysis(FinancialExtraction):
+    document: DocumentItem
+
+
+class DocumentAnalysisError(BaseModel):
+    document_id: int
+    title: str
+    message: str
 
 
 class DocumentsResponse(BaseModel):
@@ -104,3 +133,4 @@ class DocumentsResponse(BaseModel):
     counts: dict[str, int] = Field(description="Số tài liệu theo loại")
     items: list[DocumentItem]
     analyses: list[FinancialAnalysis] = Field(description="BCTC đã bóc tách (mới nhất trước)")
+    analysis_errors: list[DocumentAnalysisError] = Field(default_factory=list)

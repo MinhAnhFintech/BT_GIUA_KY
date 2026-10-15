@@ -1,7 +1,7 @@
 """Mẫu Báo cáo kết quả hoạt động kinh doanh theo chế độ kế toán Việt Nam.
 
 - DN: doanh nghiệp (B02-DN, Thông tư 200)
-- NH: tổ chức tín dụng (B02/TCTD)
+- NH: tổ chức tín dụng (B03/TCTD)
 - CK: công ty chứng khoán (B02-CTCK, Thông tư 210/334)
 - BH: doanh nghiệp bảo hiểm - chỉ các chỉ tiêu chung (LNTT, LNST...)
 
@@ -111,7 +111,7 @@ BH = [
 ]
 
 TEMPLATES: dict[str, list[LineSpec]] = {"DN": DN, "NH": NH, "CK": CK, "BH": BH}
-TEMPLATE_NAMES = {"DN": "B02-DN (doanh nghiệp)", "NH": "B02/TCTD (ngân hàng)", "CK": "B02-CTCK (chứng khoán)",
+TEMPLATE_NAMES = {"DN": "B02-DN (doanh nghiệp)", "NH": "B03/TCTD (ngân hàng)", "CK": "B02-CTCK (chứng khoán)",
                   "BH": "B02-DNBH (bảo hiểm)"}
 
 # Chỉ tiêu bắt buộc đọc được để coi là thành công

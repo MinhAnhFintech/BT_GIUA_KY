@@ -10,8 +10,12 @@ Tài liệu bất kỳ khác có thể bóc tách theo yêu cầu qua API.
 
 import logging
 import time
+import json
+from copy import deepcopy
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -22,6 +26,8 @@ from app.repositories import InsightRepository, StockRepository
 from app.services import annual_report_miner, financial_report_miner
 from app.services import document_client as dc
 from app.services.sync_service import SyncReport
+from app.schemas.document import FinancialExtraction
+from app.services.document_quality import assess, prefer_candidate, usable, version_tuple
 
 logger = logging.getLogger(__name__)
 
@@ -32,11 +38,25 @@ NOT_SUMMABLE = ("eps_basic_vnd", "eps_diluted_vnd")
 CLAIM_TIMEOUT_HOURS = 6
 
 
+def save_attempt(document_id: int, previous: dict | None, candidate: dict | None, outcome: str) -> None:
+    """Archive before every publication or rejected retry; no secrets/configuration are logged."""
+    folder = BACKEND_DIR / "logs" / "document_attempts" / str(document_id)
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{datetime.now(timezone.utc):%Y%m%dT%H%M%S}_{uuid4().hex}.json"
+    path.write_text(json.dumps({"previous": previous, "candidate": candidate, "outcome": outcome},
+                               ensure_ascii=False, default=str), encoding="utf-8")
+
+
+class DocumentBusyError(RuntimeError):
+    pass
+
+
 class DocumentService:
     def __init__(self, db: Session):
         self.db = db
         self.repo = InsightRepository(db)
         self.stocks = StockRepository(db)
+        self._claims: dict[int, str] = {}
 
     # ================================================================ Danh mục
 
@@ -102,12 +122,11 @@ class DocumentService:
             for doc in self.select_targets(stock.id):
                 if not force and doc.status == ExtractionStatus.COMPLETED and self._is_current(doc):
                     continue
-                if not self._claim(doc.id, allow_completed=True):
-                    logger.info("%s: '%s' đang được máy khác bóc tách, bỏ qua", ticker, doc.title)
-                    continue
                 try:
-                    self.mine_document(doc.id)
+                    self.mine_document(doc.id, force_ocr=force)
                     report.rows += 1
+                except DocumentBusyError:
+                    logger.info("%s: '%s' đang được máy khác bóc tách, bỏ qua", ticker, doc.title)
                 except Exception as exc:
                     report.failed[f"{ticker} {doc.title}"] = str(exc)[:300]
             report.processed += 1
@@ -123,11 +142,13 @@ class DocumentService:
         """
         from sqlalchemy import text
 
+        token = uuid4().hex
         row = self.db.execute(
             text(
                 """
                 UPDATE company_documents
-                SET status = 'PROCESSING', error_message = NULL, updated_at = now()
+                SET status = 'PROCESSING', error_message = NULL, updated_at = now(),
+                    extracted_data = COALESCE(extracted_data, '{}'::jsonb) || jsonb_build_object('_mining_claim', CAST(:token AS text))
                 WHERE id = :id AND (
                     status IS NULL OR status = 'FAILED'
                     OR (:allow_completed AND status = 'COMPLETED')
@@ -136,61 +157,110 @@ class DocumentService:
                 RETURNING id
                 """
             ),
-            {"id": document_id, "allow_completed": allow_completed, "hours": CLAIM_TIMEOUT_HOURS},
+            {"id": document_id, "allow_completed": allow_completed, "hours": CLAIM_TIMEOUT_HOURS, "token": token},
         ).first()
         self.db.commit()
+        if row is not None:
+            self._claims[document_id] = token
         return row is not None
+
+    def claim_token(self, document_id: int) -> str:
+        return self._claims[document_id]
+
+    def _lock_owned(self, document_id: int, token: str) -> CompanyDocument:
+        doc = self.db.scalars(select(CompanyDocument).where(CompanyDocument.id == document_id)
+                              .with_for_update().execution_options(populate_existing=True)).one()
+        if (doc.extracted_data or {}).get("_mining_claim") != token:
+            self.db.rollback()
+            raise DocumentBusyError("Tài liệu đã được tác vụ khác nhận lại; không ghi đè kết quả")
+        return doc
 
     @staticmethod
     def _is_current(doc: CompanyDocument) -> bool:
-        version = (doc.extracted_data or {}).get("miner_version")
+        # Kết quả từ miner mới hơn (máy khác) cũng là "hiện hành": không chạy lại bằng miner cũ hơn
+        version = version_tuple((doc.extracted_data or {}).get("miner_version"))
         if doc.category == dc.Category.FINANCIAL_STATEMENT:
-            return version == financial_report_miner.MINER_VERSION
-        return version == annual_report_miner.MINER_VERSION
+            return (version >= version_tuple(financial_report_miner.MINER_VERSION) and
+                    not assess(doc.extracted_data)["needs_review"])
+        return version >= version_tuple(annual_report_miner.MINER_VERSION)
 
     # ================================================================ Bóc tách 1 tài liệu
 
-    def mine_document(self, document_id: int) -> CompanyDocument:
+    def mine_document(self, document_id: int, *, claim_token: str | None = None, force_ocr: bool = False) -> CompanyDocument:
         doc = self.repo.get_document(document_id)
         if doc is None:
             raise LookupError(f"Không có tài liệu {document_id}")
         if doc.category not in MINABLE:
             raise ValueError("Chỉ bóc tách được Báo cáo tài chính và Báo cáo thường niên")
+        if claim_token is None:
+            if not self._claim(document_id, allow_completed=True):
+                raise DocumentBusyError("Tài liệu đang được tác vụ khác xử lý")
+            claim_token = self.claim_token(document_id)
+        self.db.refresh(doc)  # _claim uses raw SQL; expire_on_commit=False would retain stale ORM state
+        if (doc.extracted_data or {}).get("_mining_claim") != claim_token:
+            raise DocumentBusyError("Không còn quyền xử lý tài liệu này")
+        previous = deepcopy(doc.extracted_data or {})
+        previous.pop("_mining_claim", None)
         stock = self.db.get(Stock, doc.stock_id)
-        doc.status, doc.error_message = ExtractionStatus.PROCESSING, None
-        self.db.commit()
+        candidate = None
         try:
             label = doc.period or (doc.published_on.isoformat() if doc.published_on else str(doc.id))
             target = BACKEND_DIR / settings.DOCUMENT_DIR / stock.ticker / f"{doc.category}_{label.replace('/', '_')}_{doc.id}.pdf"
             pdf = dc.download(doc.url, target)
-            doc.file_path = str(pdf)
             logger.info("%s: bóc tách %s", stock.ticker, doc.title)
             if doc.category == dc.Category.FINANCIAL_STATEMENT:
-                reference, ref_note = self._reference(stock.id, doc)
+                notes: list[str] = []
+
+                def reference_for(period_basis: str) -> dict[str, float] | None:
+                    reference, note = self._reference(stock.id, doc, period_basis=period_basis)
+                    notes.append(note)
+                    return reference
+
                 data = financial_report_miner.mine_financial_statement(
-                    pdf, doc.assurance, reference=reference, company_type=stock.company_type,
-                    cache_dir=BACKEND_DIR / settings.DOCUMENT_DIR / "_ocr_cache",
+                    pdf, doc.assurance, reference=reference_for, company_type=stock.company_type,
+                    cache_dir=None if force_ocr else BACKEND_DIR / settings.DOCUMENT_DIR / "_ocr_cache",
+                    force_ocr=force_ocr,
                 )
-                data["reference_note"] = ref_note
+                candidate = data
+                data["reference_note"] = notes[-1] if notes else None
+                FinancialExtraction.model_validate(data)
+                data["quality"] = assess(data)
+                if not usable(data) or not data["quality"]["unit_confirmed"]:
+                    raise ValueError("Chưa đọc được KQKD hoặc chưa xác minh đơn vị tiền tệ; giữ kết quả trước để kiểm tra")
+                save_attempt(document_id, previous, data, "candidate")
+                doc = self._lock_owned(document_id, claim_token)
+                if previous and not prefer_candidate(previous, data):
+                    data = previous
+                    doc.error_message = "Lần đọc mới chưa tốt hơn; giữ kết quả trước, xem cảnh báo và PDF gốc"
             else:
                 data = annual_report_miner.mine(pdf, doc.year)
+                candidate = data
+                if not any(data.get(k) for k in ("vision", "risks", "revenue_plan", "themes")):
+                    raise ValueError("Chưa đọc được nội dung BCTN; giữ kết quả trước")
+                save_attempt(document_id, previous, data, "candidate")
+                doc = self._lock_owned(document_id, claim_token)
                 self.repo.upsert_annual_report(
                     stock.id, doc.year, source_url=doc.url, file_path=str(pdf),
                     status=ExtractionStatus.COMPLETED, extracted_data=data, error_message=None,
                 )
             doc.extracted_data = data
+            doc.file_path = str(pdf)
             doc.status = ExtractionStatus.COMPLETED
             self.db.commit()
             return doc
         except Exception as exc:
             self.db.rollback()
-            doc = self.repo.get_document(document_id)
-            doc.status, doc.error_message = ExtractionStatus.FAILED, str(exc)[:2000]
+            save_attempt(document_id, previous, candidate, f"rejected:{type(exc).__name__}")
+            doc = self._lock_owned(document_id, claim_token)
+            doc.extracted_data = previous or None
+            has_previous = usable(previous) if doc.category == dc.Category.FINANCIAL_STATEMENT else bool(previous)
+            doc.status = ExtractionStatus.COMPLETED if has_previous else ExtractionStatus.FAILED
+            doc.error_message = str(exc)[:2000]
             self.db.commit()
             logger.exception("Bóc tách tài liệu %s thất bại", document_id)
             raise
 
-    def _reference(self, stock_id: int, doc: CompanyDocument) -> tuple[dict[str, float] | None, str]:
+    def _reference(self, stock_id: int, doc: CompanyDocument, *, period_basis: str = "UNKNOWN") -> tuple[dict[str, float] | None, str]:
         """Số liệu VCI cùng kỳ để đối chiếu (VCI lưu số HỢP NHẤT theo quý / năm)."""
         if doc.consolidated is False:
             return None, "BCTC công ty mẹ: không đối chiếu (dữ liệu hệ thống là số hợp nhất)"
@@ -203,12 +273,20 @@ class DocumentService:
             ).first()
             return ((row.raw_data or {}).get("statements") or {}).get("income_statement") if row else None
 
-        half_year = doc.quarter == 6 or (doc.quarter == 2 and doc.assurance == "REVIEWED")
+        # Chỉ chọn số tham chiếu khi đã biết kỳ thật của cột đọc được: BCTC Q2 soát xét có thể in riêng quý 2
+        # (bố cục 4 cột) hoặc chỉ lũy kế 6 tháng
+        reviewed_q2 = doc.quarter == 2 and doc.assurance == "REVIEWED"
+        half_year = doc.quarter == 6 or (doc.quarter == 2 and period_basis == "CUMULATIVE")
+        if reviewed_q2 and period_basis == "UNKNOWN":
+            return None, "Chưa xác định cột là số quý 2 hay lũy kế 6 tháng; không đối chiếu VCI"
+        if doc.quarter in (3, 4) and period_basis == "CUMULATIVE":
+            return None, "Cột đọc được là số lũy kế, VCI lưu số riêng từng quý; không đối chiếu"
         if half_year:
             q1, q2 = statement(1), statement(2)
             if not (q1 and q2):
                 return None, "Chưa có số liệu Q1 + Q2 để đối chiếu báo cáo bán niên"
-            summed = {k: (q1.get(k) or 0) + (q2.get(k) or 0) for k in set(q1) | set(q2) if k not in NOT_SUMMABLE}
+            summed = {k: q1[k] + q2[k] for k in set(q1) & set(q2)
+                      if k not in NOT_SUMMABLE and q1[k] is not None and q2[k] is not None}
             return summed, "Đối chiếu với tổng Q1 + Q2 của dữ liệu hệ thống (VCI)"
         ref = statement(doc.quarter or 0)
         period = "năm" if not doc.quarter else f"quý {doc.quarter}"
@@ -266,10 +344,13 @@ def export_results(db: Session, tickers: list[str] | None = None) -> dict[str, A
 def import_results(db: Session, payload: dict[str, Any]) -> dict[str, int]:
     """Gộp kết quả từ máy khác. Ghi đè tài liệu trùng (mã, link); bỏ qua mã chưa có trong bảng stocks."""
     from datetime import date
+    from pydantic import ValidationError
 
     repo = InsightRepository(db)
     stocks = StockRepository(db)
-    counts = {"documents": 0, "annual_reports": 0, "skipped_tickers": 0}
+    counts = {"documents": 0, "annual_reports": 0, "skipped_tickers": 0, "skipped_results": 0}
+    if payload.get("version") != EXPORT_VERSION:
+        raise ValueError("Phiên bản file kết quả không được hỗ trợ")
     cache: dict[str, Stock | None] = {}
 
     def stock_of(ticker: str) -> Stock | None:
@@ -282,17 +363,56 @@ def import_results(db: Session, payload: dict[str, Any]) -> dict[str, int]:
         if stock is None:
             counts["skipped_tickers"] += 1
             continue
+        data = item.get("extracted_data")
+        if item.get("category") not in MINABLE or not isinstance(data, dict):
+            counts["skipped_results"] += 1
+            continue
+        if item["category"] == dc.Category.FINANCIAL_STATEMENT:
+            try:
+                FinancialExtraction.model_validate(data)
+            except (ValidationError, TypeError):
+                counts["skipped_results"] += 1
+                continue
+            if not usable(data) or not assess(data)["unit_confirmed"]:
+                counts["skipped_results"] += 1
+                continue
+        elif not any(data.get(k) for k in ("vision", "risks", "revenue_plan", "themes")):
+            counts["skipped_results"] += 1
+            continue
         meta = {k: item[k] for k in ("category", "title", "period", "year", "quarter", "consolidated", "assurance")}
         meta["published_on"] = date.fromisoformat(item["published_on"]) if item.get("published_on") else None
         repo.upsert_documents(stock.id, [{**meta, "url": item["url"]}])
         doc = db.scalars(
             select(CompanyDocument).where(CompanyDocument.stock_id == stock.id, CompanyDocument.url == item["url"])
         ).one()
-        doc.extracted_data, doc.status, doc.error_message = item["extracted_data"], ExtractionStatus.COMPLETED, None
+        # Row lock serializes import with an OCR publication; never overwrite an active claim.
+        doc = db.scalars(select(CompanyDocument).where(CompanyDocument.id == doc.id)
+                         .with_for_update().execution_options(populate_existing=True)).one()
+        previous = deepcopy(doc.extracted_data)
+        if doc.status in (ExtractionStatus.PROCESSING, ExtractionStatus.PENDING):
+            counts["skipped_results"] += 1
+            continue
+        if doc.category == dc.Category.ANNUAL_REPORT and previous:
+            counts["skipped_results"] += 1
+            continue
+        if doc.category == dc.Category.FINANCIAL_STATEMENT and previous and not prefer_candidate(previous, data):
+            counts["skipped_results"] += 1
+            continue
+        save_attempt(doc.id, previous, data, "import")
+        doc.extracted_data, doc.status, doc.error_message = deepcopy(data), ExtractionStatus.COMPLETED, None
         counts["documents"] += 1
     for item in payload.get("annual_reports", []):
         stock = stock_of(item["ticker"])
         if stock is None:
+            continue
+        # Never overwrite a completed annual result through this legacy import path.
+        existing = repo.get_annual_report(stock.id, item["year"])
+        if existing and existing.extracted_data:
+            counts["skipped_results"] += 1
+            continue
+        data = item.get("extracted_data")
+        if not isinstance(data, dict) or not any(data.get(k) for k in ("vision", "risks", "revenue_plan", "themes")):
+            counts["skipped_results"] += 1
             continue
         repo.upsert_annual_report(
             stock.id, item["year"], source_url=item["source_url"], status=ExtractionStatus.COMPLETED,
@@ -303,14 +423,25 @@ def import_results(db: Session, payload: dict[str, Any]) -> dict[str, int]:
     return counts
 
 
-def document_summary(doc: CompanyDocument) -> dict[str, Any] | None:
-    """Tóm tắt kết quả bóc tách để hiển thị trong danh sách tài liệu."""
+def document_summary(doc: CompanyDocument, reference_for=None) -> dict[str, Any] | None:
+    """Tóm tắt kết quả bóc tách để hiển thị trong danh sách tài liệu.
+
+    reference_for(period_basis) -> số VCI cùng kỳ; dùng thay số OCR chưa đạt kiểm tra (xem for_response)."""
     data = doc.extracted_data or {}
     if doc.category == dc.Category.FINANCIAL_STATEMENT and data:
+        from pydantic import ValidationError
+        from app.schemas.document import FinancialExtraction
+        from app.services.document_quality import for_response
+        try:
+            data = for_response(data, reference_for)
+        except (ValidationError, TypeError, ValueError, KeyError, AttributeError):
+            return {"needs_review": True, "checks_ok": 0, "checks_total": 0}
         income = data.get("income_statement") or {}
         lines = {l["key"]: l for l in income.get("lines", [])}
         recon = income.get("reconciliation", [])
         return {
+            "needs_review": data["quality"]["needs_review"],
+            "figures_source": data.get("figures_source"),
             "opinion": (data.get("audit") or {}).get("opinion"),
             "auditor": (data.get("audit") or {}).get("auditor"),
             "net_revenue": (lines.get("net_sales") or lines.get("total_operating_income") or lines.get("operating_sales") or {}).get("current"),

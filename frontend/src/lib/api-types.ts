@@ -401,6 +401,15 @@ export interface components {
             /** Warnings */
             warnings: string[];
         };
+        /** DocumentAnalysisError */
+        DocumentAnalysisError: {
+            /** Document Id */
+            document_id: number;
+            /** Title */
+            title: string;
+            /** Message */
+            message: string;
+        };
         /** DocumentItem */
         DocumentItem: {
             /** Id */
@@ -468,6 +477,12 @@ export interface components {
             risks?: number | null;
             /** Themes */
             themes?: number | null;
+            /**
+             * Needs Review
+             * @default false
+             */
+            needs_review: boolean;
+            figures_source?: ("PDF" | "VCI" | "KBS" | "UNVERIFIED") | null;
         };
         /** DocumentsResponse */
         DocumentsResponse: {
@@ -487,6 +502,28 @@ export interface components {
              * @description BCTC đã bóc tách (mới nhất trước)
              */
             analyses: components["schemas"]["FinancialAnalysis"][];
+            /** Analysis Errors */
+            analysis_errors?: components["schemas"]["DocumentAnalysisError"][];
+        };
+        /** ExtractionQuality */
+        ExtractionQuality: {
+            /**
+             * Basic Pass
+             * @default false
+             */
+            basic_pass: boolean;
+            /**
+             * Needs Review
+             * @default true
+             */
+            needs_review: boolean;
+            /**
+             * Unit Confirmed
+             * @default false
+             */
+            unit_confirmed: boolean;
+            /** Reasons */
+            reasons?: string[];
         };
         /**
          * FairValue
@@ -506,7 +543,6 @@ export interface components {
         };
         /** FinancialAnalysis */
         FinancialAnalysis: {
-            document: components["schemas"]["DocumentItem"];
             /** Page Count */
             page_count: number;
             /** Ocr Pages */
@@ -515,8 +551,18 @@ export interface components {
             income_statement: components["schemas"]["IncomeStatement"] | null;
             /** Reference Note */
             reference_note?: string | null;
+            /** Nguồn số tiền hiển thị: PDF (OCR đã kiểm tra), VCI (thay số OCR chưa đạt), UNVERIFIED (ẩn) */
+            figures_source?: ("PDF" | "VCI" | "KBS" | "UNVERIFIED") | null;
+            /** Dòng ghi nguồn số liệu đang hiển thị */
+            figures_note?: string | null;
+            /** Nguồn dùng để đối chiếu từng chỉ tiêu */
+            reference_source?: ("VCI" | "KBS") | null;
             /** Warnings */
             warnings: string[];
+            quality?: components["schemas"]["ExtractionQuality"] | null;
+            document: components["schemas"]["DocumentItem"];
+        } & {
+            [key: string]: unknown;
         };
         /** FinancialPeriod */
         FinancialPeriod: {
@@ -650,6 +696,8 @@ export interface components {
              * @description Cùng kỳ năm trước
              */
             previous: number | null;
+        } & {
+            [key: string]: unknown;
         };
         /** IncomeStatement */
         IncomeStatement: {
@@ -657,8 +705,19 @@ export interface components {
             template: string;
             /** Template Name */
             template_name: string;
-            /** Unit Multiplier */
-            unit_multiplier: number;
+            /**
+             * Unit Multiplier
+             * @enum {integer}
+             */
+            unit_multiplier: 1 | 1000 | 1000000 | 1000000000;
+            /** Unit Confirmed */
+            unit_confirmed?: boolean | null;
+            /**
+             * Period Basis
+             * @default UNKNOWN
+             * @enum {string}
+             */
+            period_basis: "QUARTER" | "CUMULATIVE" | "UNKNOWN";
             /** Columns */
             columns: number;
             /** Page */
@@ -678,6 +737,8 @@ export interface components {
              * @default []
              */
             reconciliation: components["schemas"]["ReconciliationRow"][];
+        } & {
+            [key: string]: unknown;
         };
         /** InsightsResponse */
         InsightsResponse: {

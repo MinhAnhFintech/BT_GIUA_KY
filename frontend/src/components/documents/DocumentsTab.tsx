@@ -48,10 +48,11 @@ export function DocumentsTab({ ticker }: { ticker: string }) {
             Phân tích chuyên sâu từ Báo cáo tài chính gốc (PDF)
           </p>
           <p className="text-sm md:text-base text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
-            Số liệu ở tab Tổng quan lấy từ dữ liệu có cấu trúc (VCI). Tại đây,
-            AI đọc trực tiếp file PDF BCTC gốc: kiểm tra ý kiến của kiểm toán
-            viên, đối soát bảng KQKD và tự động đối chiếu từng chỉ tiêu với dữ
-            liệu hệ thống.
+            Ý kiến kiểm toán được đọc từ PDF BCTC gốc (CafeF). Bảng KQKD chỉ
+            dùng số đọc từ PDF khi đã qua kiểm tra số học và khớp dữ liệu hệ
+            thống; nếu không, số liệu lấy từ VCI (Vietcap) hoặc KBS (KB
+            Securities) và được đối chiếu chéo giữa hai nguồn. Mỗi báo cáo ghi
+            rõ nguồn số liệu đang hiển thị.
           </p>
         </div>
       </div>
@@ -87,6 +88,22 @@ export function DocumentsTab({ ticker }: { ticker: string }) {
                 <FinancialAnalysisCard analysis={a} />
               </div>
             ))}
+          </div>
+        )}
+
+        {/* BCTC đã lưu nhưng sai cấu trúc: API vẫn trả các tài liệu khác, báo riêng tài liệu lỗi */}
+        {(data.analysis_errors?.length ?? 0) > 0 && (
+          <div className="rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50/40 dark:bg-amber-950/20 p-3 text-xs">
+            <div className="font-bold text-amber-800 dark:text-amber-300 mb-1.5">
+              {data.analysis_errors!.length} BCTC chưa hiển thị được, cần phân tích lại:
+            </div>
+            <ul className="flex flex-col gap-1 text-slate-700 dark:text-slate-300 pl-5 list-disc">
+              {data.analysis_errors!.map((e) => (
+                <li key={e.document_id}>
+                  <strong>{e.title}</strong> — {e.message}
+                </li>
+              ))}
+            </ul>
           </div>
         )}
       </div>
