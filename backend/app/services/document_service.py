@@ -423,7 +423,7 @@ def import_results(db: Session, payload: dict[str, Any]) -> dict[str, int]:
     return counts
 
 
-def document_summary(doc: CompanyDocument, reference_for=None) -> dict[str, Any] | None:
+def document_summary(doc: CompanyDocument, reference_for=None, *, view: dict | None = None) -> dict[str, Any] | None:
     """Tóm tắt kết quả bóc tách để hiển thị trong danh sách tài liệu.
 
     reference_for(period_basis) -> số VCI cùng kỳ; dùng thay số OCR chưa đạt kiểm tra (xem for_response)."""
@@ -433,7 +433,8 @@ def document_summary(doc: CompanyDocument, reference_for=None) -> dict[str, Any]
         from app.schemas.document import FinancialExtraction
         from app.services.document_quality import for_response
         try:
-            data = for_response(data, reference_for)
+            data = view if view is not None else for_response(data, reference_for, consolidated=doc.consolidated,
+                                                             quarter=doc.quarter, assurance=doc.assurance)
         except (ValidationError, TypeError, ValueError, KeyError, AttributeError):
             return {"needs_review": True, "checks_ok": 0, "checks_total": 0}
         income = data.get("income_statement") or {}

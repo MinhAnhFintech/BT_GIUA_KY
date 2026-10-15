@@ -168,6 +168,13 @@ def detect_template(company_type: str | None, page_text_plain: str) -> str:
 
 
 def match_line(template: str, label_plain: str) -> LineSpec | None:
+    # Normalize recognition keys only; preserve source_label and OCR evidence verbatim.
+    label_plain = re.sub(r"^\W*\d+\s*[.)]?\s*", "", label_plain)
+    label_plain = re.sub(r"[\"'‘’]", " ", label_plain)
+    for wrong, correct in ((r"\bchl\b", "chi"), (r"\bphl\b", "phi"),
+                           (r"\bnghlep\b", "nghiep"), (r"\b1al chinh\b", "tai chinh")):
+        label_plain = re.sub(wrong, correct, label_plain)
+    label_plain = re.sub(r"\s+", " ", label_plain).strip()
     for spec in TEMPLATES[template]:
         if spec.pattern.search(label_plain):
             return spec

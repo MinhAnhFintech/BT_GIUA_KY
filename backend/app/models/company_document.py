@@ -1,7 +1,7 @@
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import Boolean, Date, Enum, ForeignKey, Index, SmallInteger, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, Date, DateTime, Enum, ForeignKey, Index, SmallInteger, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -39,3 +39,5 @@ class CompanyDocument(TimestampMixin, Base):
     status: Mapped[ExtractionStatus | None] = mapped_column(Enum(ExtractionStatus, native_enum=False, length=20))
     extracted_data: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     error_message: Mapped[str | None] = mapped_column(Text)
+    # Chỉ ẩn bảng phân tích; giữ nguyên PDF, kết quả OCR và trạng thái tác vụ.
+    analysis_deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

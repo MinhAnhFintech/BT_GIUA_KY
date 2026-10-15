@@ -30,7 +30,7 @@ from app.services.financial_templates import (
 
 logger = logging.getLogger(__name__)
 
-MINER_VERSION = "1.6"
+MINER_VERSION = "1.7"
 MAX_SCAN_PAGES = 25
 
 # ---------------------------------------------------------------- Kiểm toán (VSA 700 / 705 / 706 / 2410)
@@ -345,11 +345,7 @@ def analyze_audit(texts: list[str], assurance: str | None) -> dict[str, Any]:
         "opinion_label": OPINIONS[opinion],
         "auditor": auditor,
         # Câu kết luận của kiểm toán viên; "trung thực và hợp lý" cũng có trong đoạn trách nhiệm của Ban Giám đốc
-        "excerpt": _sentence_with(
-            original,
-            ("theo ý kiến của chúng tôi", "ý kiến kiểm toán ngoại trừ", "kết luận ngoại trừ", "từ chối đưa ra",
-             "trái ngược", "theo kết luận của chúng tôi", "chúng tôi không thấy có vấn đề"),
-        ),
+        "excerpt": _sentence_with(original, CONCLUSION_PATTERNS),
         "emphasis_of_matter": _section_after(original, "vấn đề cần nhấn mạnh"),
     }
 
@@ -359,15 +355,34 @@ def _sentences(text: str) -> list[str]:
     return [s.strip() for s in re.split(r"(?<=[.;])\s+(?=[A-ZÀ-ỸĐ])", flat) if s.strip()]
 
 
-def _sentence_with(text: str, needles: tuple[str, ...]) -> str | None:
-    for needle in needles:
+# Câu kết luận của kiểm toán viên (văn bản đã bỏ dấu), theo thứ tự ưu tiên; (mẫu, có cắt câu từ chỗ khớp không).
+# Chịu lỗi OCR trong từ: "chúng Lôi" (tôi), "cúa" (của), "cá vẩn đề" (có vấn đề) - FPT 1632 trước đây mất trích dẫn
+# vì so nguyên văn "chúng tôi không thấy có vấn đề".
+_W = r"\w{2,4}"  # một từ ngắn có thể bị OCR đọc sai chữ
+CONCLUSION_PATTERNS: tuple[tuple[str, bool], ...] = (
+    (rf"theo y ki\w{{0,3}}n c\w{{1,3}} chung {_W}", True),
+    (r"y ki\w{0,3}n kiem toan ngoai tru", False),
+    (r"ket luan ngoai tru", False),
+    (r"tu choi dua ra", False),
+    (r"trai nguoc", False),
+    (rf"theo ket luan c\w{{1,3}} chung {_W}", True),
+    # BCTC soát xét: "Căn cứ trên kết quả soát xét của chúng tôi, chúng tôi không thấy có vấn đề gì..."
+    (r"can cu tren ket qua soat xet", True),
+    (rf"chung {_W} khong (?:nhan )?thay \w{{1,3}} {_W} de", True),
+)
+
+
+def _sentence_with(text: str, patterns: tuple[tuple[str, bool], ...]) -> str | None:
+    for pattern, cut in patterns:
         for s in _sentences(text):
             plain = unaccent(s)
-            if unaccent(needle) not in plain:
+            found = re.search(pattern, plain)
+            if not found:
                 continue
-            # OCR không có dấu chấm giữa tiêu đề trang và câu kết luận -> cắt từ "Theo ý kiến / kết luận..."
-            if needle.startswith("theo ") or needle.startswith("chúng tôi"):
-                s = s[plain.index(unaccent(needle)) :]
+            # OCR không có dấu chấm giữa tiêu đề trang và câu kết luận -> cắt từ "Theo ý kiến / Căn cứ..."
+            # (unaccent giữ nguyên độ dài từng ký tự nên vị trí trên bản bỏ dấu dùng được cho bản gốc)
+            if cut and len(plain) == len(s):
+                s = s[found.start():]
                 s = s[0].upper() + s[1:]
             if len(s) > 700:  # OCR thiếu dấu chấm -> câu dính liền đoạn sau
                 s = s[:600].rsplit(" ", 1)[0] + "…"
@@ -400,7 +415,8 @@ def _section_after(text: str, heading: str, limit: int = 600) -> str | None:
 # ====================================================================== Bảng KQKD
 
 
-NUMBER_RE = re.compile(r"^\(?-?(?:\d{1,3}(?:[.,\s]\d{3})+|\d+)\)?$")
+# OCR hay làm hỏng dấu phân cách nghìn: "400.471.612.,217" (hai dấu), "1016.967.578" (mất dấu sau nhóm đầu)
+NUMBER_RE = re.compile(r"^\(?-?(?:\d+(?:[.,\s]{1,2}\d{3})+|\d+)\)?$")
 CODE_RE = re.compile(r"^(\d{2})[.,:]?$")
 UNIT_RE = {
     1_000_000_000: re.compile(r"\bty (dong|vnd)\b|billion"),
@@ -435,7 +451,11 @@ def detect_period_basis(text: str, columns: int) -> str:
 
 
 def parse_number(text: str) -> int | None:
-    t = text.strip().replace(" ", "")
+    t = text.strip().strip("|'`\"").replace(" ", "")
+    if t.startswith("[") and t.endswith("]"):
+        t = t[1:-1]
+    if "[" in t or "]" in t:
+        return None  # unmatched '[' can be a misread leading digit; do not turn 140 into 40
     if not NUMBER_RE.match(t):
         return None
     negative = t.startswith("(") or t.startswith("-")
@@ -499,6 +519,9 @@ def parse_income_statement(
     if not cols:
         return None
     first_col_left = min(b.x0 for b in big if abs(b.x1 - cols[0]) <= width * 0.04)
+    code_headers = [b.xc for b in boxes if re.fullmatch(r"ma(?: so)?", unaccent(b.text).strip())
+                    and b.x0 > width * 0.3 and b.x1 < first_col_left]
+    code_x = median(code_headers) if code_headers else None
 
     def column_of(b: Box) -> int | None:
         i = min(range(len(cols)), key=lambda i: abs(cols[i] - b.x1))
@@ -516,7 +539,7 @@ def parse_income_statement(
             if b.x1 <= first_col_left - width * 0.005:
                 m = CODE_RE.match(text)
                 # Mã số nằm sát cột số (sau phần nhãn); số thứ tự đầu dòng (x nhỏ) không phải mã
-                if m and b.x0 > width * 0.3:
+                if m and b.x0 > width * 0.3 and (code_x is None or abs(b.xc - code_x) < width * 0.03):
                     # Cột "Mã số" đứng trước cột "Thuyết minh" (cũng có số 2 chữ số: 26, 27...) -> lấy ô đầu tiên
                     printed = printed or m[1]
                 elif not re.fullmatch(r"[\dIVX().,\s]{1,6}", text):  # bỏ STT, số thuyết minh "26", "5(b)"
@@ -548,6 +571,8 @@ def parse_income_statement(
         row["spec"] = match_line(template, unaccent(row["label_text"]))
     agree = [r for r in rows if r["spec"] and r["spec"].code and r["printed_code"]]
     standard = bool(agree) and sum(r["spec"].code == r["printed_code"] for r in agree) / len(agree) >= 0.8
+    if not standard:
+        _infer_by_position(rows, specs)
 
     found: dict[str, dict[str, Any]] = {}
     for row in rows:
@@ -560,7 +585,7 @@ def parse_income_statement(
             "code": spec.code,
             "label": spec.label,
             "source_label": row["label_text"][:120],
-            "printed_code": row["printed_code"],
+            "printed_code": row["printed_code"] if template == "DN" else None,
             "raw_current": row["values"].get(0), "raw_previous": row["values"].get(1),
             # Nguồn đơn vị của riêng dòng này: số đọc từ trang nào, quy đổi theo hệ số nào
             "unit_multiplier": scale, "unit_confirmed": bool(unit_confirmed or spec.per_share),
@@ -586,6 +611,30 @@ def parse_income_statement(
         "checks": check_identities(template, {l["key"]: l["current"] for l in lines_out if l["current"] is not None},
                                    multiplier),
     }
+
+
+def _infer_by_position(rows: list[dict[str, Any]], specs: list) -> None:
+    """Dòng OCR đọc sai chữ ("Lợi nhuận Bộp", "Chl phí quán lỷ") không khớp tên: suy ra theo vị trí.
+
+    Thứ tự dòng trong báo cáo cố định theo mã số chuẩn. Dòng chưa nhận ra nằm giữa hai dòng đã nhận ra nên chỉ có thể
+    là chỉ tiêu có mã chuẩn nằm giữa hai mã đó (vd giữa "Giá vốn" 11 và "DT tài chính" 21 chỉ còn "Lợi nhuận gộp" 20).
+    Chỉ nhận khi có đúng một ứng viên. Chỉ áp cho mẫu có mã chuẩn (DN)."""
+    ordered = {s.key: int(s.code) for s in specs if s.code and s.code.isdigit()}
+    if not ordered:
+        return
+    used = {r["spec"].key for r in rows if r["spec"]}
+    for i, row in enumerate(rows):
+        if row["spec"] or not row["values"]:
+            continue
+        before = next((ordered[r["spec"].key] for r in reversed(rows[:i]) if r["spec"] and r["spec"].key in ordered), -1)
+        after = next((ordered[r["spec"].key] for r in rows[i + 1:] if r["spec"] and r["spec"].key in ordered), 100)
+        candidates = [s for s in specs if s.key in ordered and before < ordered[s.key] < after and s.key not in used
+                      and not s.per_share]
+        # Mã in trên dòng không đáng tin khi báo cáo đánh số lệch chuẩn (FPT: DT tài chính = 22) -> chỉ nhận khi duy nhất
+        pick = candidates[0] if len(candidates) == 1 else None
+        if pick is not None:
+            row["spec"] = pick
+            used.add(pick.key)
 
 
 def check_identities(template: str, values: dict[str, int], unit: int = 1, *, signed: bool = False) -> list[dict[str, Any]]:

@@ -6,7 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useDocuments } from "@/hooks/useStockData";
 
 import { DocumentLibrary } from "./DocumentLibrary";
-import { FinancialAnalysisCard } from "./FinancialAnalysisCard";
+import { FinancialAnalysesList } from "./FinancialAnalysesList";
 
 export function DocumentsTab({ ticker }: { ticker: string }) {
   const { data, isLoading, error } = useDocuments(ticker);
@@ -48,11 +48,11 @@ export function DocumentsTab({ ticker }: { ticker: string }) {
             Phân tích chuyên sâu từ Báo cáo tài chính gốc (PDF)
           </p>
           <p className="text-sm md:text-base text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
-            Ý kiến kiểm toán được đọc từ PDF BCTC gốc (CafeF). Bảng KQKD chỉ
-            dùng số đọc từ PDF khi đã qua kiểm tra số học và khớp dữ liệu hệ
-            thống; nếu không, số liệu lấy từ VCI (Vietcap) hoặc KBS (KB
-            Securities) và được đối chiếu chéo giữa hai nguồn. Mỗi báo cáo ghi
-            rõ nguồn số liệu đang hiển thị.
+            Ý kiến kiểm toán và bảng KQKD được đọc từ PDF BCTC gốc (CafeF).
+            Các dòng đã xác định đơn vị được hiển thị cùng kết quả kiểm tra;
+            dòng chưa đọc được có cảnh báo. Chỉ đối chiếu VCI/KBS khi có số
+            cùng kỳ và cùng phạm vi công ty mẹ hoặc hợp nhất. Nếu phải dùng
+            nguồn thay thế, báo cáo sẽ ghi rõ nguồn đó.
           </p>
         </div>
       </div>
@@ -68,28 +68,19 @@ export function DocumentsTab({ ticker }: { ticker: string }) {
           </h2>
         </div>
 
-        {data.analyses.length === 0 ? (
+        <FinancialAnalysesList ticker={ticker} data={data} empty={
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-8 text-center text-sm md:text-base font-semibold text-slate-500">
             Chưa có BCTC nào của{" "}
             <strong className="text-slate-900 dark:text-slate-100">
               {ticker}
             </strong>{" "}
-            được phân tích. Bạn hãy chọn một báo cáo trong kho bên dưới và bấm{" "}
+            đang hiển thị. Bạn có thể khôi phục từ thùng rác hoặc chọn báo cáo trong kho bên dưới và bấm{" "}
             <span className="font-bold text-indigo-600 dark:text-indigo-400">
               “Phân tích”
             </span>
             .
           </div>
-        ) : (
-          /* Trải dài full-width hoặc chia 2 cột lớn lấp đầy trọn vẹn màn hình */
-          <div className="grid gap-6 xl:grid-cols-2 w-full">
-            {data.analyses.map((a) => (
-              <div key={a.document.id} className="w-full">
-                <FinancialAnalysisCard analysis={a} />
-              </div>
-            ))}
-          </div>
-        )}
+        } />
 
         {/* BCTC đã lưu nhưng sai cấu trúc: API vẫn trả các tài liệu khác, báo riêng tài liệu lỗi */}
         {(data.analysis_errors?.length ?? 0) > 0 && (

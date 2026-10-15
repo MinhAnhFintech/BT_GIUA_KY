@@ -1,6 +1,6 @@
 """Response models cho /stocks/{ticker}/documents (kho tài liệu PDF + kết quả bóc tách BCTC)."""
 
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -41,6 +41,7 @@ class DocumentItem(BaseModel):
     )
     error_message: str | None = None
     summary: DocumentSummary | None = None
+    analysis_deleted_at: datetime | None = Field(None, description="Thời điểm chuyển bảng phân tích vào thùng rác chung")
 
 
 class AuditResult(BaseModel):
@@ -111,7 +112,7 @@ class FinancialExtraction(BaseModel):
     income_statement: IncomeStatement | None
     reference_note: str | None = None
     figures_source: FiguresSource | None = Field(
-        None, description="Nguồn số tiền hiển thị: PDF (OCR đã qua kiểm tra), VCI / KBS (thay số OCR chưa đạt), UNVERIFIED (ẩn)")
+        None, description="Nguồn số tiền hiển thị: PDF (đã xác định đơn vị; xem quality/cảnh báo), VCI / KBS (nguồn thay thế), UNVERIFIED (chưa xác minh đơn vị)")
     figures_note: str | None = Field(None, description="Dòng ghi nguồn số liệu đang hiển thị")
     reference_source: Literal["VCI", "KBS"] | None = Field(None, description="Nguồn dùng để đối chiếu từng chỉ tiêu")
     warnings: list[str]
@@ -134,3 +135,4 @@ class DocumentsResponse(BaseModel):
     items: list[DocumentItem]
     analyses: list[FinancialAnalysis] = Field(description="BCTC đã bóc tách (mới nhất trước)")
     analysis_errors: list[DocumentAnalysisError] = Field(default_factory=list)
+    trashed_analyses: list[DocumentItem] = Field(default_factory=list, description="Bảng phân tích đã ẩn; có thể khôi phục mà không OCR lại")

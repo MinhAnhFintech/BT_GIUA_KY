@@ -1,12 +1,12 @@
 "use client";
 
-import { BadgeCheck, ExternalLink, Loader2, Sparkles, XCircle, FolderOpen, FileText } from "lucide-react";
+import { BadgeCheck, ExternalLink, Loader2, Sparkles, XCircle, FolderOpen, FileText, RotateCcw } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useMineDocument } from "@/hooks/useStockData";
+import { useMineDocument, useAnalysisTrash } from "@/hooks/useStockData";
 import type { CompanyDocument, DocumentsData } from "@/lib/api";
 import { formatBillion, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -23,7 +23,15 @@ function attributes(doc: CompanyDocument): string {
   return parts.join(" · ");
 }
 
-function Status({ doc, onMine, busy }: { doc: CompanyDocument; onMine: () => void; busy: boolean }) {
+function Status({ doc, onMine, onRestore, busy }: { doc: CompanyDocument; onMine: () => void; onRestore: () => void; busy: boolean }) {
+  if (doc.analysis_deleted_at) {
+    return <span className="inline-flex flex-col gap-1 text-xs text-slate-500">
+      Trong thùng rác
+      <Button size="xs" variant="outline" onClick={onRestore} disabled={busy}>
+        <RotateCcw className="size-3" aria-hidden /> Khôi phục
+      </Button>
+    </span>;
+  }
   if (doc.status === "PENDING" || doc.status === "PROCESSING") {
     return (
       <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
@@ -44,7 +52,7 @@ function Status({ doc, onMine, busy }: { doc: CompanyDocument; onMine: () => voi
           </span>
         )}
         {s?.compared ? (
-          <span className="text-[10px] text-slate-400 tabular-nums">Khớp VCI {s.matched}/{s.compared}</span>
+          <span className="text-[10px] text-slate-400 tabular-nums">Đối chiếu khớp {s.matched}/{s.compared}</span>
         ) : null}
       </span>
     );
@@ -75,6 +83,7 @@ function Status({ doc, onMine, busy }: { doc: CompanyDocument; onMine: () => voi
 
 export function DocumentLibrary({ ticker, data }: { ticker: string; data: DocumentsData }) {
   const mine = useMineDocument(ticker);
+  const trash = useAnalysisTrash(ticker);
   const [category, setCategory] = useState<string>("FINANCIAL_STATEMENT");
   const [year, setYear] = useState<number | "ALL">("ALL");
   const [limit, setLimit] = useState(PAGE);
@@ -160,6 +169,8 @@ export function DocumentLibrary({ ticker, data }: { ticker: string; data: Docume
           </div>
         )}
 
+        {trash.isError && <p role="alert" className="text-sm text-rose-600">{trash.error.message}</p>}
+        {trash.isSuccess && <p role="status" className="text-xs text-emerald-700">{trash.data}</p>}
         {mine.isError && (
           <div className="p-2.5 rounded-lg border border-rose-200 dark:border-rose-900/50 bg-rose-50/50 dark:bg-rose-950/20 text-xs font-bold text-rose-600 dark:text-rose-400">
             Lỗi phân tích: {mine.error.message}
@@ -208,7 +219,8 @@ export function DocumentLibrary({ ticker, data }: { ticker: string; data: Docume
                   </TableCell>
 
                   <TableCell>
-                    <Status doc={doc} busy={mine.isPending} onMine={() => mine.mutate(doc.id)} />
+                    <Status doc={doc} busy={mine.isPending || trash.isPending} onMine={() => mine.mutate(doc.id)}
+                      onRestore={() => trash.mutate({ documentId: doc.id, deleted: false })} />
                   </TableCell>
 
                   <TableCell className="text-right">

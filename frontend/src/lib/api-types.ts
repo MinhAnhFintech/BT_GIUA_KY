@@ -240,6 +240,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stocks/{ticker}/documents/{document_id}/analysis/trash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trash Analysis
+         * @description Ẩn bảng phân tích trong thùng rác chung; không xóa PDF hay extracted_data.
+         */
+        post: operations["trash_analysis_api_v1_stocks__ticker__documents__document_id__analysis_trash_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stocks/{ticker}/documents/{document_id}/analysis/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore Analysis */
+        post: operations["restore_analysis_api_v1_stocks__ticker__documents__document_id__analysis_restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stocks/{ticker}/documents/{document_id}/mine": {
         parameters: {
             query?: never;
@@ -445,6 +482,11 @@ export interface components {
             /** Error Message */
             error_message?: string | null;
             summary?: components["schemas"]["DocumentSummary"] | null;
+            /**
+             * Analysis Deleted At
+             * @description Thời điểm chuyển bảng phân tích vào thùng rác chung
+             */
+            analysis_deleted_at?: string | null;
         };
         /** DocumentSummary */
         DocumentSummary: {
@@ -482,6 +524,7 @@ export interface components {
              * @default false
              */
             needs_review: boolean;
+            /** Figures Source */
             figures_source?: ("PDF" | "VCI" | "KBS" | "UNVERIFIED") | null;
         };
         /** DocumentsResponse */
@@ -504,6 +547,11 @@ export interface components {
             analyses: components["schemas"]["FinancialAnalysis"][];
             /** Analysis Errors */
             analysis_errors?: components["schemas"]["DocumentAnalysisError"][];
+            /**
+             * Trashed Analyses
+             * @description Bảng phân tích đã ẩn; có thể khôi phục mà không OCR lại
+             */
+            trashed_analyses?: components["schemas"]["DocumentItem"][];
         };
         /** ExtractionQuality */
         ExtractionQuality: {
@@ -551,11 +599,20 @@ export interface components {
             income_statement: components["schemas"]["IncomeStatement"] | null;
             /** Reference Note */
             reference_note?: string | null;
-            /** Nguồn số tiền hiển thị: PDF (OCR đã kiểm tra), VCI (thay số OCR chưa đạt), UNVERIFIED (ẩn) */
+            /**
+             * Figures Source
+             * @description Nguồn số tiền hiển thị: PDF (đã xác định đơn vị; xem quality/cảnh báo), VCI / KBS (nguồn thay thế), UNVERIFIED (chưa xác minh đơn vị)
+             */
             figures_source?: ("PDF" | "VCI" | "KBS" | "UNVERIFIED") | null;
-            /** Dòng ghi nguồn số liệu đang hiển thị */
+            /**
+             * Figures Note
+             * @description Dòng ghi nguồn số liệu đang hiển thị
+             */
             figures_note?: string | null;
-            /** Nguồn dùng để đối chiếu từng chỉ tiêu */
+            /**
+             * Reference Source
+             * @description Nguồn dùng để đối chiếu từng chỉ tiêu
+             */
             reference_source?: ("VCI" | "KBS") | null;
             /** Warnings */
             warnings: string[];
@@ -2025,6 +2082,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StandardResponse_DocumentsResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trash_analysis_api_v1_stocks__ticker__documents__document_id__analysis_trash_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticker: string;
+                document_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_NoneType_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_analysis_api_v1_stocks__ticker__documents__document_id__analysis_restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticker: string;
+                document_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardResponse_NoneType_"];
                 };
             };
             /** @description Validation Error */

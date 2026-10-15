@@ -1,12 +1,13 @@
 "use client";
 
-import { AlertTriangle, BadgeCheck, CircleSlash, Database, ExternalLink, FileWarning, Info, ScanText, ShieldCheck, XCircle, FileText } from "lucide-react";
+import { AlertTriangle, BadgeCheck, CircleSlash, Database, ExternalLink, FileWarning, Info, ScanText, ShieldCheck, XCircle, FileText, Trash2 } from "lucide-react";
 
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { FinancialAnalysis, IncomeLine } from "@/lib/api";
 import { formatBillion, formatNumber, formatPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 
 /** Ý kiến kiểm toán: icon + màu chữ nhận diện chuẩn */
 const OPINION = {
@@ -21,12 +22,25 @@ const OPINION = {
 const money = (line: IncomeLine, v: number | null | undefined) =>
   v == null ? "—" : line.key.startsWith("eps") ? `${formatNumber(v, 0)} đ` : formatBillion(v / 1e9);
 
+/** Kỳ của cột "Kỳ này": năm / quý / lũy kế 6-9 tháng (BCTC soát xét quý 2 thường là lũy kế 6 tháng) */
+function periodLabel(quarter: number | null, year: number | null, basis: string | null | undefined): string {
+  if (!year) return "kỳ báo cáo";
+  if (!quarter) return `năm ${year}`;
+  if (quarter === 6) return `6 tháng đầu năm ${year}`;
+  if (basis === "CUMULATIVE" && quarter > 1) return `lũy kế ${3 * quarter} tháng năm ${year}`;
+  return `quý ${quarter}/${year}`;
+}
+
 function change(current: number | null | undefined, previous: number | null | undefined): number | null {
   if (current == null || previous == null || previous <= 0 || current < 0) return null;
   return (current / previous - 1) * 100;
 }
 
-export function FinancialAnalysisCard({ analysis }: { analysis: FinancialAnalysis }) {
+export function FinancialAnalysisCard({ analysis, onTrash, trashPending = false }: {
+  analysis: FinancialAnalysis;
+  onTrash?: () => void;
+  trashPending?: boolean;
+}) {
   const { document: doc, audit, income_statement: income } = analysis;
   const opinion = OPINION[audit.opinion];
   const OpinionIcon = opinion.icon;
@@ -38,10 +52,12 @@ export function FinancialAnalysisCard({ analysis }: { analysis: FinancialAnalysi
   const checksPass = checks.length > 0 && checksOk === checks.length;
   const matched = income?.reconciliation?.filter((r) => r.match).length ?? 0;
   const compared = income?.reconciliation?.length ?? 0;
-  // Số tiền chỉ lấy từ PDF khi đã đạt kiểm tra; ngược lại lấy từ VCI / KBS (figures_note ghi rõ nguồn)
+  // Nguồn và mức kiểm tra tách riêng: bảng PDF có thể còn thiếu chỉ tiêu hoặc chưa có nguồn đối chiếu.
   const fromPdf = analysis.figures_source === "PDF";
   const hidden = analysis.figures_source === "UNVERIFIED";
-  const refName = analysis.reference_source ?? "VCI";
+  const refName = analysis.reference_source;
+  const pdfNeedsReview = fromPdf && analysis.quality?.needs_review;
+  const comparisonNote = analysis.reference_note ?? "Chưa có số cùng kỳ, cùng phạm vi để đối chiếu độc lập.";
   const auditFromScan = audit.pages.some((p) => analysis.ocr_pages.includes(p));
 
   return (
@@ -59,7 +75,7 @@ export function FinancialAnalysisCard({ analysis }: { analysis: FinancialAnalysi
               {income && fromPdf && ` · KQKD trang ${income.page}${income.last_page ? `–${income.last_page}` : ""}, mẫu ${income.template_name}`}
             </CardDescription>
           </div>
-          <CardAction>
+          <CardAction className="flex flex-wrap items-center justify-end gap-2">
             <a
               href={doc.url}
               target="_blank"
@@ -68,6 +84,12 @@ export function FinancialAnalysisCard({ analysis }: { analysis: FinancialAnalysi
             >
               PDF gốc <ExternalLink className="size-3" aria-hidden />
             </a>
+            {onTrash && (
+              <Button size="xs" variant="outline" onClick={onTrash} disabled={trashPending}
+                aria-label={`Chuyển vào thùng rác: ${doc.title}`} title="Giữ kết quả OCR để khôi phục khi cần">
+                <Trash2 className="size-3.5" aria-hidden /> {trashPending ? "Đang chuyển…" : "Thùng rác"}
+              </Button>
+            )}
           </CardAction>
         </div>
       </CardHeader>
@@ -111,8 +133,10 @@ export function FinancialAnalysisCard({ analysis }: { analysis: FinancialAnalysi
           <p
             className={cn(
               "flex items-start gap-2 rounded-lg border p-2.5 text-xs font-semibold",
-              fromPdf
+              fromPdf && !pdfNeedsReview
                 ? "border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/50 dark:bg-emerald-950/20 text-emerald-900 dark:text-emerald-200"
+                : pdfNeedsReview
+                  ? "border-amber-200 dark:border-amber-900/50 bg-amber-50/50 dark:bg-amber-950/20 text-amber-900 dark:text-amber-200"
                 : hidden
                   ? "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/40 text-slate-600 dark:text-slate-300"
                   : "border-sky-200 dark:border-sky-900/50 bg-sky-50/50 dark:bg-sky-950/20 text-sky-900 dark:text-sky-200"
@@ -124,6 +148,12 @@ export function FinancialAnalysisCard({ analysis }: { analysis: FinancialAnalysi
         )}
         {income && !hidden && income.lines.length > 0 ? (
           <section className="flex flex-col gap-3">
+            <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+              Báo cáo kết quả hoạt động kinh doanh
+              <span className="ml-1.5 font-semibold text-slate-500 dark:text-slate-400">
+                ({periodLabel(doc.quarter, doc.year, income.period_basis)} · {income.template_name})
+              </span>
+            </h3>
             {/* Thanh thông số kiểm tra nhanh */}
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold border-b border-slate-100 dark:border-slate-800/80 pb-2">
               <div className="flex items-center gap-4">
@@ -140,7 +170,11 @@ export function FinancialAnalysisCard({ analysis }: { analysis: FinancialAnalysi
                 )}
               </div>
 
-              {analysis.reference_note && <span className="text-slate-400 font-normal italic text-[11px]">{analysis.reference_note}</span>}
+              {(analysis.reference_note || compared === 0) && (
+                <span className="text-slate-400 font-normal italic text-[11px]">
+                  {compared === 0 ? comparisonNote : analysis.reference_note}
+                </span>
+              )}
             </div>
 
             {/* Bảng KQKD đối chiếu */}
@@ -152,7 +186,7 @@ export function FinancialAnalysisCard({ analysis }: { analysis: FinancialAnalysi
                     <TableHead className="text-right font-extrabold text-slate-900 dark:text-slate-100 min-w-[100px]">Kỳ này</TableHead>
                     <TableHead className="text-right font-extrabold text-slate-900 dark:text-slate-100 min-w-[100px]">Cùng kỳ</TableHead>
                     <TableHead className="text-right font-extrabold text-slate-900 dark:text-slate-100 min-w-[80px]">+/−</TableHead>
-                    <TableHead className="font-extrabold text-slate-900 dark:text-slate-100 min-w-[140px]">Đối chiếu {refName}</TableHead>
+                    {compared > 0 && <TableHead className="font-extrabold text-slate-900 dark:text-slate-100 min-w-[140px]">Đối chiếu{refName ? ` ${refName}` : ""}</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -175,9 +209,9 @@ export function FinancialAnalysisCard({ analysis }: { analysis: FinancialAnalysi
                         >
                           {pct == null ? "—" : `${pct >= 0 ? "▲" : "▼"} ${formatPercent(Math.abs(pct), 1)}`}
                         </TableCell>
-                        <TableCell className="whitespace-nowrap text-xs">
+                        {compared > 0 && <TableCell className="whitespace-nowrap text-xs">
                           {!r ? (
-                            <span className="text-slate-400">—</span>
+                            <span className="text-slate-400" title="Chỉ tiêu này chưa có số đối chiếu độc lập cùng kỳ, cùng phạm vi">—</span>
                           ) : r.match ? (
                             <span className="inline-flex items-center gap-1 font-bold text-emerald-600 dark:text-emerald-400">
                               <BadgeCheck className="size-3.5" aria-hidden /> Khớp
@@ -190,7 +224,7 @@ export function FinancialAnalysisCard({ analysis }: { analysis: FinancialAnalysi
                               <AlertTriangle className="size-3.5" aria-hidden /> Lệch {formatNumber(r.diff_pct, 2)}%
                             </span>
                           )}
-                        </TableCell>
+                        </TableCell>}
                       </TableRow>
                     );
                   })}
@@ -242,7 +276,7 @@ export function FinancialAnalysisCard({ analysis }: { analysis: FinancialAnalysi
         {fromPdf && analysis.ocr_pages.length > 0 && (
           <p className="flex items-center gap-1.5 text-[11px] text-slate-400 pt-1 border-t border-slate-100 dark:border-slate-800/80">
             <ScanText className="size-3.5 shrink-0 text-indigo-500" aria-hidden />
-            Bản scan được đọc bằng mô hình OCR chuyên dụng; dữ liệu đã qua kiểm tra tính đúng đắn và đối chiếu tự động.
+            Số liệu được đọc từ PDF bằng OCR. Xem riêng kết quả kiểm tra số học, đối chiếu nguồn và cảnh báo còn thiếu ở trên.
           </p>
         )}
       </CardContent>

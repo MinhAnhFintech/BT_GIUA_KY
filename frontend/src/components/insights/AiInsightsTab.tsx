@@ -8,7 +8,7 @@ import { formatPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import { AnnualReportCard } from "./AnnualReportCard";
-import { FinancialAnalysisCard } from "../documents/FinancialAnalysisCard";
+import { FinancialAnalysesList } from "../documents/FinancialAnalysesList";
 import { KeywordCloud } from "./KeywordCloud";
 import { HighlightsCard, NewsListCard } from "./NewsList";
 import { SentimentOverview } from "./SentimentOverview";
@@ -88,13 +88,10 @@ export function AiInsightsTab({ ticker }: { ticker: string }) {
           <p className="text-sm text-rose-500">Không tải được kết quả bóc tách BCTC.</p>
         ) : isDocumentsLoading ? (
           <Skeleton className="h-56 w-full" />
-        ) : documents?.analyses.length ? (
-          documents.analyses.map((analysis) => (
-            <FinancialAnalysisCard key={analysis.document.id} analysis={analysis} />
-          ))
-        ) : (
-          <p className="text-sm text-muted-foreground">Chưa có BCTC nào được bóc tách.</p>
-        )}
+        ) : documents ? (
+          <FinancialAnalysesList ticker={ticker} data={documents} columns={1}
+            empty={<p className="text-sm text-muted-foreground">Chưa có BCTC nào đang hiển thị (có thể đã chuyển vào thùng rác).</p>} />
+        ) : null}
       </section>
 
       {/* Báo cáo thường niên */}

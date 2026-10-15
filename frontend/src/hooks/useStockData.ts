@@ -101,6 +101,15 @@ export function useMineDocument(ticker: string) {
   });
 }
 
+export function useAnalysisTrash(ticker: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ documentId, deleted }: { documentId: number; deleted: boolean }) =>
+      stockApi.setAnalysisTrash(ticker, documentId, deleted),
+    onSuccess: () => client.invalidateQueries({ queryKey: stockKeys.documents(ticker) }),
+  });
+}
+
 export function useGenerateReport() {
   return useMutation({ mutationFn: (body: ReportRequest) => stockApi.generateReport(body) });
 }

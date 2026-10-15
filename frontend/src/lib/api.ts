@@ -88,6 +88,16 @@ export const stockApi = {
     get<FinancialPeriod[]>(`/stocks/${ticker}/financials`, { period }),
   insights: (ticker: string, days = 90) => get<Insights>(`/stocks/${ticker}/insights`, { days }),
   documents: (ticker: string) => get<DocumentsData>(`/stocks/${ticker}/documents`),
+  setAnalysisTrash: async (ticker: string, documentId: number, deleted: boolean) => {
+    try {
+      const { data } = await api.post<StandardResponse<null>>(
+        `/stocks/${ticker}/documents/${documentId}/analysis/${deleted ? "trash" : "restore"}`,
+      );
+      return data.message;
+    } catch (error) {
+      throw toApiError(error);
+    }
+  },
   mineDocument: async (ticker: string, documentId: number) => {
     try {
       const { data } = await api.post<StandardResponse<null>>(`/stocks/${ticker}/documents/${documentId}/mine`);

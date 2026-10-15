@@ -373,7 +373,8 @@ def test_untrusted_ocr_figures_come_from_structured_sources(monkeypatch):
     vci = {(2025, 0): {"net_sales": 1_000e9, "cost_of_sales": -600e9, "gross_profit": 400e9,
                        "net_profit_loss_after_tax": 90e9, "attributable_to_parent_company": 90e9},
            (2024, 0): {"net_sales": 900e9, "net_profit_loss_after_tax": 70e9}}
-    kbs = [{"year": 2025, "quarter": 0, "scope": "HN", "values": {"net_sales": 1_000e9, "net_profit_loss_after_tax": 90e9}}]
+    kbs = [{"year": 2025, "quarter": 0, "scope": "HN", "values": {"net_sales": 1_000e9,
+            "cost_of_sales": 600e9, "gross_profit": 400e9, "net_profit_loss_after_tax": 90e9}}]
     monkeypatch.setattr(ss, "kbs_periods", lambda ticker, template, term: kbs)
     stock = SimpleNamespace(id=1, ticker="X", company_type="CT")
     doc = SimpleNamespace(year=2025, quarter=0, consolidated=True)
@@ -384,7 +385,7 @@ def test_untrusted_ocr_figures_come_from_structured_sources(monkeypatch):
     assert shown["figures_source"] == "KBS" and shown["reference_source"] == "VCI"
     assert lines["net_profit_loss_after_tax"]["current"] == 90e9 and lines["net_profit_loss_after_tax"]["previous"] == 70e9
     assert shown["figures_note"].startswith("Nguồn số liệu: KBS (KB Securities), năm 2025 (hợp nhất, cột cùng kỳ từ VCI")
-    assert "khớp 2/2" in shown["figures_note"]
+    assert "khớp 4/4" in shown["figures_note"]
     assert all(c["ok"] for c in shown["income_statement"]["checks"])
     assert data["income_statement"]["lines"][0]["current"] == 10  # không sửa dữ liệu gốc
     FinancialExtraction.model_validate(shown)
@@ -460,7 +461,7 @@ def test_trusted_ocr_figures_stay_pdf():
     for key in ("net_accounting_profit_loss_before_tax", "net_profit_loss_after_tax"):
         data["income_statement"]["lines"].append({"code": None, "label": key, "source_label": key, "printed_code": None,
                                                   "previous": None, "key": key, "current": 1})
-    result = for_response(data, lambda basis, template: pytest.fail("không được tra nguồn khác khi số PDF đã đạt"))
+    result = for_response(data, lambda basis, template: None)  # nguồn khác chưa có; giữ PDF và báo rõ thiếu đối chiếu
     assert result["figures_source"] == "PDF"
     assert result["figures_note"].startswith("Nguồn số liệu: PDF BCTC gốc (CafeF), trang 5")
 
@@ -477,7 +478,7 @@ def test_documents_api_shows_broken_stored_result_with_other_source(monkeypatch)
         return SimpleNamespace(id=i, stock_id=1, category=dc.Category.FINANCIAL_STATEMENT, title=f"BCTC {i}",
                                url="https://x/a.pdf", period="2025", year=2025, quarter=0, consolidated=True,
                                assurance="AUDITED", published_on=None, status=None, error_message=None,
-                               extracted_data=data)
+                               extracted_data=data, analysis_deleted_at=None)
 
     docs = [doc(1, good), doc(2, broken)]
     stock = SimpleNamespace(id=1, ticker="MBB", company_type="NH")
@@ -504,3 +505,68 @@ def test_fpt_2025_audited_statement_real_pdf():
     assert lines["attributable_to_parent_company"] == 9_376_127_629_501
     assert data["audit"]["opinion"] == "UNMODIFIED" and data["audit"]["auditor"] == "PwC Việt Nam"
     assert all(c["ok"] for c in data["income_statement"]["checks"])
+
+
+def test_misread_labels_are_inferred_by_position_and_broken_separators_parse():
+    # FPT mẹ 6 tháng 2026: mã số lệch chuẩn (DT tài chính = 22) và OCR đọc sai chữ ở nhãn
+    rows = [
+        ("Doanh thu bán hàng và cung cấp dịch vụ", "01", "354.589.335.568"),
+        ("Doanh thu thuần về bán hàng", "10", "353.635.237.146"),
+        ("Giá vốn hàng bán", "11", "73.524.905.574"),
+        ("Lợi nhuận Bộp về bán hàng", "20", "280.110.331.572"),          # "gộp" -> "Bộp"
+        ("Doanh thu hoạt động tài chính", "22", "3.387.470.251.952"),
+        ("Chl phỉ 1al chính", "23", "203.577.426.557"),                  # "Chi phí tài chính"
+        ("Trong đó: chi phí đi vay", "24", "203.558.742.695"),
+        ("Chi phí bán hàng", "25", "218.166.887"),
+        ("Chl phí quán lỷ doanh nghlệp", "26", "354.650.836.960"),
+        ("Lợi nhuận thuần từ hoạt động kinh doanh", "30", "3.109.134.153.120"),
+    ]
+    boxes = [b for i, (label, code, value) in enumerate(rows) for b in _row(100 + 40 * i, label, code, [value, "1.000.000"])]
+    result = fm.parse_income_statement(boxes, "Đơn vị: VND", min_lines=1)
+    lines = {l["key"]: l["current"] for l in result["lines"]}
+    assert lines["gross_profit"] == 280_110_331_572
+    assert lines["financial_expenses"] == 203_577_426_557
+    assert lines["general_and_admin_expenses"] == 354_650_836_960
+    assert [fm.parse_number(s) for s in ("1016.967.578", "400.471.612.,217", "[40.364.218.131")] == [
+        1_016_967_578, 400_471_612_217, None]  # unmatched '[' may be a misread leading 1; do not publish 40 instead of 140
+
+
+def test_vci_expense_signs_follow_statement_convention():
+    from app.services import statement_sources as ss
+
+    # VCI ghi chi phí số âm, KBS / BCTC số dương -> chuẩn hoá để cột cùng kỳ (VCI) ghép được với kỳ này (KBS)
+    db = _db_with({(2025, 0): {"net_sales": 1_000e9, "cost_of_sales": -600e9, "gross_profit": 400e9,
+                               "business_income_tax_current": -20e9}})
+    values = ss.vci_statement(db, 1, 2025, 0)
+    assert values["cost_of_sales"] == 600e9 and values["business_income_tax_current"] == 20e9
+    assert all(c["ok"] for c in fm.check_identities("DN", values))
+
+
+def test_kbs_junk_diluted_eps_is_dropped():
+    from app.services.statement_sources import parse_kbs
+
+    response = {"Head": [{"ID": 1, "YearPeriod": 2026, "TermCode": "Q2", "United": "HN"}],
+                "Content": {"Kết quả kinh doanh": [
+                    {"Name": "19. Lãi cơ bản trên cổ phiếu (VNÐ)", "Value1": 1507},
+                    {"Name": "20. Lãi suy giảm trên cổ phiếu (*)", "Value1": 2},  # FPT: KBS điền 2 đồng
+                    {"Name": "18. Lợi nhuận sau thuế thu nhập doanh nghiệp", "Value1": 2_570_406_122}]}}
+    values = parse_kbs(response, "DN")[0]["values"]
+    assert values["eps_basic_vnd"] == 1507 and "eps_diluted_vnd" not in values
+
+
+def test_implausible_eps_from_ocr_is_not_shown():
+    from app.services.document_quality import for_response
+
+    data = _extraction([{"key": "eps_basic_vnd", "current": 301_752_241_467}])  # ACB 356: số tiền lọt vào dòng EPS
+    shown = for_response(data)
+    assert all(l["current"] is None for l in shown["income_statement"]["lines"] if l["key"] == "eps_basic_vnd")
+
+
+def test_review_conclusion_excerpt_survives_ocr_typos():
+    # FPT 1632: OCR đọc "có vấn đề" thành "cá vẩn đề", không có dấu chấm sau tiêu đề "Kết luận của Kiểm toán viên"
+    page = ("Theo đó, chúng tôi không đưa ra ý kiến kiểm toán. Kết luận cúa Kiểm toán viên Căn cứ trên kết quá soát xét "
+            "cùa chúng tôi, chúng tôi không thấy cá vẩn đề gì khiển chúng tôi cho răng báo cào tài chinh hợp nhẩt giữa "
+            "niên dộ không phản ánh trung thực và hợp lý, trên các khía cạnh trọng yếu. Công ty TNHH PwC Việt Nam")
+    audit = fm.analyze_audit([page], "REVIEWED")
+    assert audit["opinion"] == "UNMODIFIED"
+    assert audit["excerpt"].startswith("Căn cứ trên kết quá soát xét")

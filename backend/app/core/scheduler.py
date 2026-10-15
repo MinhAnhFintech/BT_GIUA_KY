@@ -5,7 +5,7 @@ Lưu ý: chạy uvicorn với 1 worker; nhiều worker sẽ tạo nhiều schedu
 
 import logging
 from collections.abc import Callable
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -13,8 +13,11 @@ from apscheduler.events import EVENT_JOB_ERROR, JobExecutionEvent
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 
+from sqlalchemy import func, select
+
 from app.core.config import settings
 from app.core.database import SessionLocal
+from app.models import StockPrice
 from app.services.document_service import DocumentService
 from app.services.sync_service import DataSyncService, SyncReport
 
@@ -114,12 +117,37 @@ def _on_job_event(event: JobExecutionEvent) -> None:
         last_reports[event.job_id] = {"error": str(event.exception), "finished_at": datetime.now(TZ).isoformat()}
 
 
+def _last_expected_session(now: datetime) -> date:
+    """Phiên gần nhất lẽ ra đã có giá: hôm nay nếu là ngày thường và đã qua giờ sync 15:30, ngược lại ngày thường trước đó."""
+    day = now.date()
+    if day.weekday() >= 5 or (now.hour, now.minute) < (15, 30):
+        day -= timedelta(days=1)
+    while day.weekday() >= 5:
+        day -= timedelta(days=1)
+    return day
+
+
+def prices_are_stale() -> bool:
+    """Backend tắt đúng giờ chạy job 15:30 thì giá phiên đó không bao giờ được nạp (job cron không bù lần lỡ
+    khi chưa chạy) -> kiểm tra lúc khởi động. Ngày lễ chỉ gây một lần sync không có dòng mới."""
+    with SessionLocal() as db:
+        latest = db.scalar(select(func.max(StockPrice.trade_date)))
+    return latest is None or latest < _last_expected_session(datetime.now(TZ))
+
+
 def start_scheduler() -> None:
     if scheduler.running:
         return
     for job_id, spec in JOBS.items():
         scheduler.add_job(spec["func"], spec["trigger"], id=job_id, name=spec["name"], replace_existing=True)
     scheduler.add_listener(_on_job_event, EVENT_JOB_ERROR)
+    try:
+        if prices_are_stale():
+            logger.info("[scheduler] Giá chưa có phiên gần nhất (backend tắt lúc 15:30?) -> sync bù ngay")
+            scheduler.add_job(sync_daily_prices, id="catchup_prices", name="Sync bù giá khi khởi động",
+                              next_run_time=datetime.now(TZ), replace_existing=True)
+    except Exception:
+        logger.exception("[scheduler] Không kiểm tra được độ mới của giá; bỏ qua sync bù")
     scheduler.start()
     for job in scheduler.get_jobs():
         logger.info("[scheduler] Đã lên lịch '%s' -> lần chạy kế tiếp %s", job.id, job.next_run_time)
