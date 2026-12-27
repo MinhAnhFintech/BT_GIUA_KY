@@ -9,11 +9,15 @@ Phân tích cổ phiếu niêm yết Việt Nam (giá, BCTC, chỉ số tài ch�
 | Backend | FastAPI, SQLAlchemy 2, Pydantic 2, Alembic, Jinja2 + WeasyPrint (PDF) |
 | Frontend | Next.js (App Router), Tailwind CSS, shadcn/ui, TanStack Query |
 
+> **Lưu ý (12/2026):** từ 10/11/2026, kho cài đặt của `vnstock` 4.x (`vnstocks.com/api/simple`) đã ngừng phục vụ (HTTP 410) nên **bước cài thư viện trên máy mới sẽ báo lỗi `No matching distribution found for vnstock`**. Máy đã build image backend từ trước vẫn chạy được. Cần chuyển sang Vnstock thế hệ 6: <https://vnstocks.com/onboard-member/migration>.
+
 ## Chạy toàn bộ hệ thống bằng Docker (khuyến nghị)
 
 Yêu cầu: Docker Desktop.
 
 ```powershell
+git clone https://github.com/MinhAnhFintech/BT_GIUA_KY.git
+cd BT_GIUA_KY
 copy backend\.env.example backend\.env   # điền VNSTOCK_API_KEY (không bắt buộc - thiếu key vẫn chạy gói miễn phí)
 docker compose up -d                     # db + backend + frontend; lần đầu build ~10-15 phút
 docker compose exec backend python -m app.cli all    # nạp dữ liệu lần đầu (bỏ qua nếu volume DB đã có dữ liệu)
@@ -45,8 +49,7 @@ copy .env.example .env          # rồi điền VNSTOCK_API_KEY
 # 3. Frontend  ->  http://localhost:3000
 cd frontend
 npm install
-copy .env.example .env.local
-npm run dev
+npm run dev                     # API mặc định http://127.0.0.1:8000/api/v1; đổi bằng NEXT_PUBLIC_API_URL trong .env.local
 ```
 
 ## Cấu trúc backend (Repository Pattern)
@@ -55,7 +58,7 @@ npm run dev
 backend/app/
 ├── api/           # Router (endpoint)          -> gọi services
 ├── core/          # config, kết nối DB
-├── models/        # SQLAlchemy models (6 bảng)
+├── models/        # SQLAlchemy models (7 bảng)
 ├── schemas/       # Pydantic request/response
 ├── repositories/  # CRUD trực tiếp với DB
 ├── services/      # Logic nghiệp vụ             -> gọi repositories
@@ -71,6 +74,7 @@ backend/app/
 | `financial_ratios` | Chỉ số định giá/hiệu quả + số liệu BCTC gốc cho Piotroski; `quarter = 0` là số liệu năm | `(stock_id, year, quarter)` |
 | `stock_news` | Tin tức + nhãn/điểm sentiment | `(stock_id, url)` |
 | `annual_reports` | Báo cáo thường niên, kết quả bóc tách (JSONB) | `(stock_id, year)` |
+| `company_documents` | Danh mục tài liệu PDF (BCTC, BCTN, nghị quyết...) và kết quả bóc tách | `(stock_id, url)` |
 | `report_tasks` | Tác vụ xuất PDF bất đồng bộ (UUID, trạng thái, tuỳ chọn người dùng) | `id` |
 
 Thay đổi model → tạo migration: `alembic revision --autogenerate -m "mô tả"` rồi `alembic upgrade head`.
@@ -282,7 +286,7 @@ API:
 - `GET /api/v1/stocks/{mã}/documents`
 - `POST /api/v1/stocks/{mã}/documents/{id}/mine` (chạy nền, mỗi lúc một tài liệu)
 
-Lịch chạy: danh mục 09:00 thứ 7, bóc tách tài liệu mới 10:00 thứ 7.
+Lịch chạy: danh mục 09:00 thứ 7. Bóc tách tài liệu mới (10:00 thứ 7) mặc định tắt, bật bằng `DOCUMENT_MINING_SCHEDULED=true` trong `.env`.
 
 > Số liệu BCTC dạng bảng (doanh thu, LNST, biên lợi nhuận theo năm/quý) có sẵn ở tab **Tổng quan → Kết quả kinh doanh**, lấy từ VCI. Tab Tài liệu đọc thẳng file PDF gốc để kiểm chứng số đó và lấy thông tin VCI không có, như ý kiến kiểm toán.
 
