@@ -1,0 +1,9 @@
+:HL["/BT_GIUA_KY/_next/static/chunks/0h06p9p28x_vc.css","style"]
+:HL["/BT_GIUA_KY/_next/static/chunks/2az821yg7z8mh.css","style"]
+:HL["/BT_GIUA_KY/_next/static/media/2bbe8d2671613f1f-s.p.40nt-n84502dc.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/BT_GIUA_KY/_next/static/media/797e433ab948586e-s.p.0r6juujl39pe6.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/BT_GIUA_KY/_next/static/media/83afe278b6a6bb3c-s.p.27fa3ydrbgk29.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+3:[["children",{"s":"__PAGE__","h":160}]]
+2:[["children",{"s":{"n":"ticker","t":"d","k":"VCB","s":[]},"h":65636,"c":"$Q3"}]]
+1:[["children",{"s":"stocks","h":131176,"c":"$Q2"}]]
+0:{"b":"Q8DkYAfIyIJMsHwMu6uht","t":{"t":{"s":"","h":131160,"c":"$Q1"}}}
