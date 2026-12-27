@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" role="img" aria-label="StockLens VN - Phân tích cơ hội đầu tư cổ phiếu VN30">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b1023"/><stop offset="1" stop-color="#04211f"/></linearGradient>
+<linearGradient id="ln" x1="0" x2="1"><stop offset="0" stop-color="#6366f1"/><stop offset="1" stop-color="#34d399"/></linearGradient>
+<linearGradient id="tt" x1="0" x2="1"><stop offset="0" stop-color="#60a5fa"/><stop offset="1" stop-color="#a78bfa"/></linearGradient></defs>
+<style>
+text{font-family:'Segoe UI',Inter,Roboto,Arial,sans-serif}
+.c{transform-box:fill-box;transform-origin:50% 100%;animation:grow 9s ease-out infinite both}
+.l{stroke-dasharray:1;stroke-dashoffset:1;animation:draw 9s ease-in-out infinite}
+.d{animation:pulse 1.6s ease-in-out infinite}
+.t{animation:in 1s ease-out both}
+@keyframes grow{0%{transform:scaleY(0);opacity:0}7%,92%{transform:scaleY(1);opacity:1}100%{transform:scaleY(1);opacity:0}}
+@keyframes draw{0%,8%{stroke-dashoffset:1;opacity:1}55%,92%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+@keyframes pulse{50%{opacity:.25}}
+@keyframes in{from{opacity:0;transform:translateY(12px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}.l{stroke-dashoffset:0}}
+</style><rect width="1200" height="320" rx="20" fill="url(#bg)"/>
+<path d="M560 60H1170" stroke="#fff" stroke-opacity=".06"/>
+<path d="M560 110H1170" stroke="#fff" stroke-opacity=".06"/>
+<path d="M560 160H1170" stroke="#fff" stroke-opacity=".06"/>
+<path d="M560 210H1170" stroke="#fff" stroke-opacity=".06"/>
+<path d="M560 260H1170" stroke="#fff" stroke-opacity=".06"/>
+<g class="c" style="animation-delay:0.00s"><path d="M580 215V247" stroke="#34d399" stroke-width="2"/><rect x="573" y="224" width="14" height="11" rx="2" fill="#34d399"/></g>
+<g class="c" style="animation-delay:0.09s"><path d="M607 206V234" stroke="#34d399" stroke-width="2"/><rect x="600" y="214" width="14" height="10" rx="2" fill="#34d399"/></g>
+<g class="c" style="animation-delay:0.18s"><path d="M634 183V224" stroke="#34d399" stroke-width="2"/><rect x="627" y="192" width="14" height="23" rx="2" fill="#34d399"/></g>
+<g class="c" style="animation-delay:0.27s"><path d="M661 187V203" stroke="#f87171" stroke-width="2"/><rect x="654" y="192" width="14" height="5" rx="2" fill="#f87171"/></g>
+<g class="c" style="animation-delay:0.36s"><path d="M688 158V207" stroke="#34d399" stroke-width="2"/><rect x="681" y="169" width="14" height="27" rx="2" fill="#34d399"/></g>
+<g class="c" style="animation-delay:0.45s"><path d="M715 127V182" stroke="#34d399" stroke-width="2"/><rect x="708" y="140" width="14" height="29" rx="2" fill="#34d399"/></g>
+<g class="c" style="animation-delay:0.54s"><path d="M742 129V146" stroke="#34d399" stroke-width="2"/><rect x="735" y="139" width="14" height="3" rx="2" fill="#34d399"/></g>
+<g class="c" style="animation-delay:0.63s"><path d="M769 100V143" stroke="#34d399" stroke-width="2"/><rect x="762" y="108" width="14" height="30" rx="2" fill="#34d399"/></g>
+<g class="c" style="animation-delay:0.72s"><path d="M796 80V113" stroke="#34d399" stroke-width="2"/><rect x="789" y="86" width="14" height="22" rx="2" fill="#34d399"/></g>
+<g class="c" style="animation-delay:0.81s"><path d="M823 68V98" stroke="#34d399" stroke-width="2"/><rect x="816" y="76" width="14" height="10" rx="2" fill="#34d399"/></g>
+<g class="c" style="animation-delay:0.90s"><path d="M850 58V84" stroke="#34d399" stroke-width="2"/><rect x="843" y="68" width="14" height="8" rx="2" fill="#34d399"/></g>
+<g class="c" style="animation-delay:0.99s"><path d="M877 59V75" stroke="#34d399" stroke-width="2"/><rect x="870" y="67" width="14" height="3" rx="2" fill="#34d399"/></g>
+<g class="c" style="animation-delay:1.08s"><path d="M904 54V92" stroke="#f87171" stroke-width="2"/><rect x="897" y="67" width="14" height="14" rx="2" fill="#f87171"/></g>
+<g class="c" style="animation-delay:1.17s"><path d="M931 74V88" stroke="#f87171" stroke-width="2"/><rect x="924" y="81" width="14" height="3" rx="2" fill="#f87171"/></g>
+<g class="c" style="animation-delay:1.26s"><path d="M958 59V93" stroke="#34d399" stroke-width="2"/><rect x="951" y="64" width="14" height="18" rx="2" fill="#34d399"/></g>
+<g class="c" style="animation-delay:1.35s"><path d="M985 48V71" stroke="#34d399" stroke-width="2"/><rect x="978" y="60" width="14" height="4" rx="2" fill="#34d399"/></g>
+<g class="c" style="animation-delay:1.44s"><path d="M1012 48V76" stroke="#f87171" stroke-width="2"/><rect x="1005" y="60" width="14" height="12" rx="2" fill="#f87171"/></g>
+<g class="c" style="animation-delay:1.53s"><path d="M1039 48V80" stroke="#34d399" stroke-width="2"/><rect x="1032" y="60" width="14" height="12" rx="2" fill="#34d399"/></g>
+<g class="c" style="animation-delay:1.62s"><path d="M1066 52V78" stroke="#f87171" stroke-width="2"/><rect x="1059" y="60" width="14" height="13" rx="2" fill="#f87171"/></g>
+<g class="c" style="animation-delay:1.71s"><path d="M1093 59V80" stroke="#34d399" stroke-width="2"/><rect x="1086" y="70" width="14" height="3" rx="2" fill="#34d399"/></g>
+<g class="c" style="animation-delay:1.80s"><path d="M1120 53V83" stroke="#34d399" stroke-width="2"/><rect x="1113" y="60" width="14" height="10" rx="2" fill="#34d399"/></g>
+<g class="c" style="animation-delay:1.89s"><path d="M1147 55V69" stroke="#f87171" stroke-width="2"/><rect x="1140" y="60" width="14" height="3" rx="2" fill="#f87171"/></g>
+<path class="l" pathLength="1" d="M580 230 L607 225 L634 217 L661 211 L688 206 L715 191 L742 175 L769 159 L796 140 L823 119 L850 103 L877 88 L904 78 L931 75 L958 74 L985 71 L1012 71 L1039 70 L1066 67 L1093 66 L1120 67 L1147 66" fill="none" stroke="url(#ln)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<g class="t"><text x="56" y="138" font-size="62" font-weight="800" fill="url(#tt)">StockLens VN</text></g>
+<g class="t" style="animation-delay:.3s"><text x="58" y="184" font-size="25" fill="#e2e8f0">Phân tích cơ hội đầu tư cổ phiếu VN30</text></g>
+<g class="t" style="animation-delay:.6s"><circle class="d" cx="66" cy="222" r="6" fill="#34d399"/><text x="84" y="229" font-size="19" fill="#94a3b8">60% Cơ bản + 40% Kỹ thuật · AI Insights · Báo cáo PDF</text></g></svg>

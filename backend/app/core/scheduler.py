@@ -6,6 +6,7 @@ Lưu ý: chạy uvicorn với 1 worker; nhiều worker sẽ tạo nhiều schedu
 import logging
 from collections.abc import Callable
 from datetime import date, datetime, timedelta
+from importlib.util import find_spec
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -142,7 +143,9 @@ def start_scheduler() -> None:
         scheduler.add_job(spec["func"], spec["trigger"], id=job_id, name=spec["name"], replace_existing=True)
     scheduler.add_listener(_on_job_event, EVENT_JOB_ERROR)
     try:
-        if prices_are_stale():
+        if find_spec("vnstock") is None:
+            logger.warning("[scheduler] Chưa cài vnstock -> không đồng bộ được giá / BCTC mới, dùng dữ liệu có sẵn trong DB")
+        elif prices_are_stale():
             logger.info("[scheduler] Giá chưa có phiên gần nhất (backend tắt lúc 15:30?) -> sync bù ngay")
             scheduler.add_job(sync_daily_prices, id="catchup_prices", name="Sync bù giá khi khởi động",
                               next_run_time=datetime.now(TZ), replace_existing=True)

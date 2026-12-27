@@ -1,0 +1,6 @@
+# Optional: live price / financial statement sync. The app runs without it on the bundled demo data.
+# The Vnstock 4.x index has returned HTTP 410 since 2026-11-10 -> this install currently fails on new machines.
+# Migration to generation 6: https://vnstocks.com/onboard-member/migration
+--extra-index-url https://vnstocks.com/api/simple
+vnstock>=4.0.9
+vnai>=2.6.2

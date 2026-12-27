@@ -20,9 +20,12 @@ RUN apt-get update \
 WORKDIR /app
 
 # torch / torchvision bản CPU trước (~200 MB thay vì ~2.5 GB bản CUDA), sau đó phần còn lại
-COPY requirements.txt .
-RUN pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu \
-    && pip install -r requirements.txt
+RUN pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+COPY requirements.txt requirements-vnstock.txt ./
+RUN pip install -r requirements.txt
+# vnstock là tuỳ chọn (kho 4.x ngừng phục vụ từ 10/11/2026): không cài được thì vẫn chạy bằng dữ liệu mẫu
+RUN pip install -r requirements-vnstock.txt \
+    || echo "CANH BAO: khong cai duoc vnstock - khong dong bo duoc gia/BCTC moi, dung du lieu mau"
 
 COPY . .
 RUN mkdir -p data static/reports logs
@@ -32,4 +35,4 @@ HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=5 \
     CMD curl -fs http://localhost:8000/api/v1/health || exit 1
 
 # 1 worker: nhiều worker = nhiều scheduler chạy trùng job
-CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+CMD ["sh", "-c", "alembic upgrade head && python -m app.seed && uvicorn app.main:app --host 0.0.0.0 --port 8000"]

@@ -1,35 +1,63 @@
-# Hệ thống phân tích cơ hội đầu tư cổ phiếu
+<div align="center">
 
-Phân tích cổ phiếu niêm yết Việt Nam (giá, BCTC, chỉ số tài chính, tin tức) và xuất báo cáo PDF tự động theo nhu cầu người dùng.
+<a href="https://minhanhfintech.github.io/BT_GIUA_KY/"><img src="docs/assets/banner.svg" alt="StockLens VN - Phân tích cơ hội đầu tư cổ phiếu VN30" width="100%"></a>
 
-| Thành phần | Công nghệ |
+**Hệ thống phân tích cổ phiếu niêm yết Việt Nam:** giá, báo cáo tài chính, định giá, tin tức,<br>chấm điểm **MUA / NẮM GIỮ / BÁN** và xuất báo cáo PDF tự động.
+
+![Next.js](https://img.shields.io/badge/Next.js_16-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL_16-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
+
+### [🚀 BẤM VÀO ĐÂY ĐỂ XEM WEB](https://minhanhfintech.github.io/BT_GIUA_KY/)
+
+<a href="https://minhanhfintech.github.io/BT_GIUA_KY/"><img src="docs/assets/demo.gif" alt="Giao diện StockLens VN: bảng xếp hạng VN30, trang FPT, AI Insights" width="92%"></a>
+
+<sub>Bản demo online dùng số liệu chụp sẵn (giá tới 25/12/2026), chỉ để xem. Xuất PDF và đồng bộ dữ liệu cần chạy trên máy.</sub>
+
+</div>
+
+## ✨ Tính năng
+
+| | |
 |---|---|
-| Database | PostgreSQL 16 |
-| Triển khai | Docker Compose: db + backend + frontend |
-| Backend | FastAPI, SQLAlchemy 2, Pydantic 2, Alembic, Jinja2 + WeasyPrint (PDF) |
-| Frontend | Next.js (App Router), Tailwind CSS, shadcn/ui, TanStack Query |
+| 🏆 **Xếp hạng VN30** | Điểm tổng hợp = 60% cơ bản + 40% kỹ thuật cho 30 mã |
+| 📈 **Kỹ thuật** | Nến, MA20/50/200, RSI, MACD, xu hướng |
+| 💰 **Cơ bản & định giá** | Piotroski F-Score, ROE, dải P/E – P/B lịch sử, vùng giá tham chiếu |
+| 🤖 **AI Insights** | Cảm xúc tin tức (PhoBERT + từ điển tài chính), từ khoá nổi bật |
+| 📑 **Tài liệu & BCTC** | Kho PDF của doanh nghiệp, OCR và đối chiếu số liệu |
+| 📄 **Báo cáo PDF** | Chọn mục cần xuất, tạo báo cáo A4 tự động |
 
-> **Lưu ý (12/2026):** từ 10/11/2026, kho cài đặt của `vnstock` 4.x (`vnstocks.com/api/simple`) đã ngừng phục vụ (HTTP 410) nên **bước cài thư viện trên máy mới sẽ báo lỗi `No matching distribution found for vnstock`**. Máy đã build image backend từ trước vẫn chạy được. Cần chuyển sang Vnstock thế hệ 6: <https://vnstocks.com/onboard-member/migration>.
+## 🧭 Kiến trúc
 
-## Chạy toàn bộ hệ thống bằng Docker (khuyến nghị)
+```mermaid
+flowchart LR
+    V[vnstock<br/>giá, BCTC] --> E[ETL + Scheduler]
+    C[CafeF<br/>tin tức, PDF] --> E
+    E --> D[(PostgreSQL)]
+    D --> A[FastAPI<br/>chấm điểm, AI, OCR]
+    A --> W[Next.js<br/>StockLens VN]
+    A --> P[Báo cáo PDF]
+```
+
+## 🐳 Chạy trên máy bằng Docker
 
 Yêu cầu: Docker Desktop.
 
 ```powershell
 git clone https://github.com/MinhAnhFintech/BT_GIUA_KY.git
 cd BT_GIUA_KY
-copy backend\.env.example backend\.env   # điền VNSTOCK_API_KEY (không bắt buộc - thiếu key chỉ được 20 lượt gọi/phút)
-docker compose up -d                     # db + backend + frontend; lần đầu build ~10-15 phút
-docker compose exec backend python -m app.cli all    # nạp dữ liệu lần đầu (bỏ qua nếu volume DB đã có dữ liệu)
+docker compose up -d      # lần đầu build khoảng 10-15 phút
 ```
 
-- Web: http://127.0.0.1:3000
-- API docs: http://127.0.0.1:8000/docs
-- **Backend tự chạy `alembic upgrade head`** khi khởi động.
-- Model PhoBERT / EasyOCR, PDF đã tải và báo cáo đã xuất nằm trên các volume riêng, nên tạo lại container không mất.
-- `.env` được nạp lúc chạy, **không đóng vào image**.
+Xong thì mở trình duyệt vào `localhost`, cổng **3000**. **Có số liệu ngay**: khi database còn trống, backend tự tạo bảng và nạp dữ liệu mẫu (`backend/seed/demo_data.zip`, giá tới 25/12/2026).
 
-## Chạy dự án (môi trường dev)
+> [!NOTE]
+> Từ 10/11/2026, kho cài đặt của `vnstock` 4.x đã ngừng phục vụ, nên máy mới không cài được thư viện này. Web vẫn chạy đầy đủ bằng dữ liệu mẫu, chỉ **không đồng bộ được giá và BCTC mới**. Muốn cập nhật tiếp cần chuyển sang [Vnstock thế hệ 6](https://vnstocks.com/onboard-member/migration).
+
+<details>
+<summary><b>🛠️ Chạy môi trường dev (không dùng Docker cho backend / frontend)</b></summary>
+<br>
 
 Yêu cầu: Python ≥ 3.10, Node.js ≥ 20, Docker Desktop.
 
@@ -37,22 +65,26 @@ Yêu cầu: Python ≥ 3.10, Node.js ≥ 20, Docker Desktop.
 # 1. Database
 docker compose up -d db
 
-# 2. Backend  ->  http://localhost:8000/docs
+# 2. Backend (cổng 8000, tài liệu API ở /docs)
 cd backend
 py -m venv venv
 .\venv\Scripts\pip install -r requirements.txt
 copy .env.example .env          # rồi điền VNSTOCK_API_KEY
 .\venv\Scripts\alembic upgrade head
-.\venv\Scripts\python -m app.cli all     # nạp dữ liệu lần đầu (~8 phút với gói Community)
+.\venv\Scripts\python -m app.seed        # nạp dữ liệu mẫu khi DB còn trống
 .\venv\Scripts\uvicorn app.main:app --port 8000
 
-# 3. Frontend  ->  http://localhost:3000
+# 3. Frontend (cổng 3000)
 cd frontend
 npm install
 npm run dev                     # API mặc định http://127.0.0.1:8000/api/v1; đổi bằng NEXT_PUBLIC_API_URL trong .env.local
 ```
 
-## Xử lý sự cố
+</details>
+
+<details>
+<summary><b>🩺 Xử lý sự cố</b></summary>
+<br>
 
 | Hiện tượng | Nguyên nhân | Cách xử lý |
 |---|---|---|
@@ -60,7 +92,15 @@ npm run dev                     # API mặc định http://127.0.0.1:8000/api/v1
 | Giá ở bảng xếp hạng khác giá ở danh sách theo dõi | Trang được mở đúng lúc đang sync giá nên backend cache kết quả dở dang | `docker compose restart backend` |
 | Một vài mã thiếu giá mới, log báo `Rate limit exceeded` | Không có API key: chỉ 20 lượt gọi/phút | Điền `VNSTOCK_API_KEY` (60 lượt/phút), hoặc chạy lại riêng mã bị thiếu: `docker compose exec backend python -m app.cli prices --tickers SHB` |
 
-## Cấu trúc backend (Repository Pattern)
+</details>
+
+## 📚 Tài liệu kỹ thuật
+
+Bấm vào từng mục để mở.
+
+<details>
+<summary><b>🗂️ Cấu trúc backend (Repository Pattern)</b></summary>
+<br>
 
 ```text
 backend/app/
@@ -73,7 +113,11 @@ backend/app/
 └── main.py
 ```
 
-## Lược đồ dữ liệu
+</details>
+
+<details>
+<summary><b>🧱 Lược đồ dữ liệu</b></summary>
+<br>
 
 | Bảng | Nội dung | Khoá duy nhất |
 |---|---|---|
@@ -87,7 +131,11 @@ backend/app/
 
 Thay đổi model → tạo migration: `alembic revision --autogenerate -m "mô tả"` rồi `alembic upgrade head`.
 
-## Data pipeline (ETL)
+</details>
+
+<details>
+<summary><b>🔄 Data pipeline (ETL)</b></summary>
+<br>
 
 ```text
 vnstock (VCI) ──Extract──> services/vnstock_client.py   giãn nhịp ≥1.1s/lượt, thử lại khi lỗi / bị giới hạn
@@ -117,7 +165,11 @@ Chạy uvicorn **1 worker** (nhiều worker = nhiều scheduler chạy trùng jo
 
 Kiểm thử: `.\venv\Scripts\python -m pytest tests`
 
-## API phân tích
+</details>
+
+<details>
+<summary><b>📐 API phân tích & mô hình chấm điểm</b></summary>
+<br>
 
 | Endpoint | Mô tả |
 |---|---|
@@ -147,9 +199,13 @@ Thời gian phản hồi `/dashboard` (30 mã VN30): trung vị 27 ms, p95 37 ms
   - Điểm được tính theo bách phân vị của bội số hiện tại trong lịch sử.
   - Vùng giá tham chiếu = giá khi bội số quay về P25 (kịch bản thận trọng) hoặc trung vị lịch sử.
 
-## Giao diện web (frontend)
+</details>
 
-Mở http://127.0.0.1:3000 (hoặc http://localhost:3000).
+<details>
+<summary><b>🖥️ Giao diện web</b></summary>
+<br>
+
+Xem ngay tại [bản demo online](https://minhanhfintech.github.io/BT_GIUA_KY/).
 
 | Trang | Nội dung |
 |---|---|
@@ -167,7 +223,11 @@ Mở http://127.0.0.1:3000 (hoặc http://localhost:3000).
   - Dark mode là bộ màu riêng (`next-themes`), không đảo màu tự động.
 - **Kiểu dữ liệu TypeScript** sinh từ OpenAPI của backend: `npm run gen:api` (cần backend đang chạy).
 
-## AI Insights (Giai đoạn 5)
+</details>
+
+<details>
+<summary><b>🤖 AI Insights: tin tức, báo cáo thường niên, BCTC PDF</b></summary>
+<br>
 
 Tab **AI Insights** trên trang `/stocks/{mã}`: chỉ số cảm xúc tin tức theo tuần, word cloud từ khoá, tin nổi bật, toàn bộ tin (lọc theo nhãn) và thẻ Báo cáo thường niên.
 
@@ -298,7 +358,11 @@ Lịch chạy: danh mục 09:00 thứ 7. Bóc tách tài liệu mới (10:00 th�
 
 > Số liệu BCTC dạng bảng (doanh thu, LNST, biên lợi nhuận theo năm/quý) có sẵn ở tab **Tổng quan → Kết quả kinh doanh**, lấy từ VCI. Tab Tài liệu đọc thẳng file PDF gốc để kiểm chứng số đó và lấy thông tin VCI không có, như ý kiến kiểm toán.
 
-## Xuất báo cáo PDF (Giai đoạn 6)
+</details>
+
+<details>
+<summary><b>📄 Xuất báo cáo PDF</b></summary>
+<br>
 
 Nút **Xuất báo cáo PDF** trên trang `/stocks/{mã}`. Người dùng chọn:
 
@@ -335,3 +399,17 @@ GET  /api/v1/reports/tasks/{task_id}   -> trạng thái; COMPLETED thì kèm dow
   - Chạy backend trực tiếp trên Windows thì task báo FAILED với hướng dẫn cài GTK runtime.
 
 **Khuyến nghị** = 60% cơ bản + 40% kỹ thuật: từ 65 điểm là MUA, từ 40 điểm trở xuống là BÁN, còn lại NẮM GIỮ. Độ tin cậy CAO khi cơ bản và kỹ thuật cùng chiều. Dashboard kèm cờ rủi ro (thanh khoản < 1 tỷ/phiên, biến động > 50%/năm, đang lỗ, Nợ/VCSH > 2,5…) và cảnh báo chất lượng dữ liệu.
+
+</details>
+
+<details>
+<summary><b>🌐 Cập nhật bản demo online</b></summary>
+<br>
+
+Khi backend đang chạy: `python demo/build_demo.py --work <thư mục tạm>`, rồi đẩy nội dung `<thư mục tạm>/out` lên nhánh `gh-pages`.
+
+</details>
+
+---
+
+<div align="center"><sub>Khuyến nghị được tạo tự động từ mô hình định lượng, chỉ mang tính tham khảo, không phải lời khuyên đầu tư.</sub></div>

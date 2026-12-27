@@ -43,6 +43,9 @@ class Settings(BaseSettings):
     # Tự bóc tách tài liệu 10:00 thứ 7 (OCR rất lâu) - mặc định tắt, tự chạy bằng `python -m app.cli mine-docs`
     DOCUMENT_MINING_SCHEDULED: bool = False
 
+    # Nạp seed/demo_data.zip khi DB còn trống (python -m app.seed, tự chạy trong Docker)
+    SEED_DEMO_DATA: bool = True
+
     # --- Scheduler ---
     SCHEDULER_ENABLED: bool = True
     TIMEZONE: str = "Asia/Ho_Chi_Minh"
