@@ -18,7 +18,7 @@ Yêu cầu: Docker Desktop.
 ```powershell
 git clone https://github.com/MinhAnhFintech/BT_GIUA_KY.git
 cd BT_GIUA_KY
-copy backend\.env.example backend\.env   # điền VNSTOCK_API_KEY (không bắt buộc - thiếu key vẫn chạy gói miễn phí)
+copy backend\.env.example backend\.env   # điền VNSTOCK_API_KEY (không bắt buộc - thiếu key chỉ được 20 lượt gọi/phút)
 docker compose up -d                     # db + backend + frontend; lần đầu build ~10-15 phút
 docker compose exec backend python -m app.cli all    # nạp dữ liệu lần đầu (bỏ qua nếu volume DB đã có dữ liệu)
 ```
@@ -51,6 +51,14 @@ cd frontend
 npm install
 npm run dev                     # API mặc định http://127.0.0.1:8000/api/v1; đổi bằng NEXT_PUBLIC_API_URL trong .env.local
 ```
+
+## Xử lý sự cố
+
+| Hiện tượng | Nguyên nhân | Cách xử lý |
+|---|---|---|
+| Web hiện 0 mã, báo "Không kết nối được máy chủ phân tích" | Backend chưa chạy hoặc không kết nối được database | Xem `docker compose ps` và `docker compose logs backend`. Nếu có khai báo `SHARED_DATABASE_URL`, kiểm tra database đó còn hoạt động |
+| Giá ở bảng xếp hạng khác giá ở danh sách theo dõi | Trang được mở đúng lúc đang sync giá nên backend cache kết quả dở dang | `docker compose restart backend` |
+| Một vài mã thiếu giá mới, log báo `Rate limit exceeded` | Không có API key: chỉ 20 lượt gọi/phút | Điền `VNSTOCK_API_KEY` (60 lượt/phút), hoặc chạy lại riêng mã bị thiếu: `docker compose exec backend python -m app.cli prices --tickers SHB` |
 
 ## Cấu trúc backend (Repository Pattern)
 
@@ -145,7 +153,7 @@ Mở http://127.0.0.1:3000 (hoặc http://localhost:3000).
 
 | Trang | Nội dung |
 |---|---|
-| `/` | **Cơ hội đầu tư VN30**: số mã MUA / NẮM GIỮ / BÁN và bảng xếp hạng theo điểm tổng hợp (lấy từ `GET /stocks/screener`, cache đến khi có dữ liệu mới) |
+| `/` | **Cơ hội đầu tư VN30**: số mã MUA / NẮM GIỮ / BÁN và bảng xếp hạng theo điểm tổng hợp (lấy từ `GET /stocks/screener`, cache theo phiên giá / BCTC mới nhất, xem mục Xử lý sự cố) |
 | `/stocks/{mã}` | Tab **Tổng quan** — Dashboard: giá, 8 ô chỉ số, biểu đồ nến (MA20/50/200, khối lượng, RSI, MACD), khuyến nghị, tín hiệu, dải định giá P/E–P/B, Piotroski, kết quả kinh doanh, rủi ro và chất lượng dữ liệu. Tab **AI Insights** — sentiment tin tức, word cloud, báo cáo thường niên |
 
 - **Thanh tìm kiếm** (phím tắt `/`): chờ 500 ms sau khi ngừng gõ mới gọi API (gõ "vinamilk" chỉ sinh 1 request), dropdown gợi ý điều hướng được bằng ↑ ↓ Enter Esc. Gõ đúng mã thì nhấn Enter là mở ngay.
